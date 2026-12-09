@@ -333,6 +333,7 @@ const SimpleModal = ({ title, fields, initial = {}, onSave, onClose }) => {
   const [data, setData] = useState(() => Object.fromEntries(fields.map(f => [f.key, initial[f.key] ?? ''])));
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
+  const [openSuggestions, setOpenSuggestions] = useState({});
   const set = (k, v) => setData(d => ({ ...d, [k]: v }));
 
   const handleSubmit = async () => {
@@ -350,12 +351,12 @@ const SimpleModal = ({ title, fields, initial = {}, onSave, onClose }) => {
   return (
     <div className="fixed inset-0 z-[500] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md z-10">
-        <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
+      <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md z-10 max-h-[90vh] flex flex-col">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100 flex-shrink-0">
           <h3 className="font-extrabold text-slate-800">{title}</h3>
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100"><X size={16} /></button>
         </div>
-        <div className="px-6 py-5 space-y-4">
+        <div className="px-6 py-5 space-y-4 overflow-y-auto">
           {err && (
             <div className="flex items-center gap-2 bg-red-50 border border-red-100 text-red-600 rounded-xl px-3 py-2 text-xs font-semibold">
               <AlertCircle size={13} className="flex-shrink-0" />
@@ -368,6 +369,48 @@ const SimpleModal = ({ title, fields, initial = {}, onSave, onClose }) => {
                 <select className={inputCls} value={data[f.key]} onChange={e => set(f.key, e.target.value)}>
                   {f.options.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
                 </select>
+              ) : f.suggestions?.length > 0 ? (
+                <div className="space-y-2">
+                  <div className="flex gap-2">
+                    <input type={f.type || 'text'} className={inputCls}
+                      value={data[f.key]} onChange={e => set(f.key, e.target.value)} placeholder={f.placeholder || ''} />
+                    <button
+                      type="button"
+                      onClick={() => setOpenSuggestions(p => ({ ...p, [f.key]: !p[f.key] }))}
+                      className={`px-3 py-2 rounded-xl text-xs font-bold border whitespace-nowrap transition-all flex-shrink-0 ${
+                        openSuggestions[f.key]
+                          ? 'bg-blue-600 text-white border-blue-600'
+                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-400 hover:text-blue-600'
+                      }`}
+                    >
+                      {openSuggestions[f.key] ? 'Ocultar' : `Existentes (${f.suggestions.length})`}
+                    </button>
+                  </div>
+                  {openSuggestions[f.key] && (
+                    <div className="flex flex-wrap gap-1.5 p-2.5 bg-slate-50 border border-slate-200 rounded-xl max-h-36 overflow-y-auto">
+                      {f.suggestions.map(opt => {
+                        const active = String(data[f.key] || '').trim().toLowerCase() === opt.toLowerCase();
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => {
+                              set(f.key, opt);
+                              setOpenSuggestions(p => ({ ...p, [f.key]: false }));
+                            }}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all ${
+                              active
+                                ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                                : 'bg-white text-slate-600 border-slate-200 hover:border-blue-400 hover:text-blue-600'
+                            }`}
+                          >
+                            {opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               ) : (
                 <input type={f.type || 'text'} className={inputCls}
                   value={data[f.key]} onChange={e => set(f.key, e.target.value)} placeholder={f.placeholder || ''} />
@@ -375,7 +418,7 @@ const SimpleModal = ({ title, fields, initial = {}, onSave, onClose }) => {
             </Field>
           ))}
         </div>
-        <div className="px-6 pb-6 flex gap-3 justify-end border-t border-slate-100 pt-4">
+        <div className="px-6 pb-6 flex gap-3 justify-end border-t border-slate-100 pt-4 flex-shrink-0">
           <button onClick={onClose} disabled={saving} className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm font-bold hover:bg-slate-50 disabled:opacity-50">Cancelar</button>
           <button onClick={handleSubmit} disabled={saving} className="flex items-center gap-2 px-5 py-2 rounded-xl bg-blue-600 text-white text-sm font-bold hover:bg-blue-700 disabled:opacity-60">
             {saving && <Loader2 size={13} className="animate-spin" />}
@@ -1661,7 +1704,12 @@ const CotizacionesComplexSection = ({ currentUser, readOnly = false }) => {
                 }]),
                 { key: 'codigo', label: 'Código', placeholder: 'Ej. tpd13, cxlp01...' },
                 { key: 'nombre', label: 'Nombre / Descripción *', placeholder: 'Nombre del artículo' },
-                { key: 'categoria', label: 'Categoría Mostrar', placeholder: 'Ej. Tubos, Cables, etc.' },
+                {
+                  key: 'categoria',
+                  label: 'Categoría Mostrar',
+                  placeholder: 'Ej. Tubos, Cables, BAÑOS...',
+                  suggestions: [...new Set(catArticulos.map(i => i.categoria).filter(Boolean))].sort(),
+                },
                 { key: 'precio', label: 'Precio ($)', placeholder: '0.00', type: 'number' },
                 { key: 'unidad', label: 'Unidad', placeholder: 'pza, m, tramo, etc.' },
               ]}

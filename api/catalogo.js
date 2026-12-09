@@ -243,21 +243,30 @@ module.exports = async function handler(req, res) {
       if (targetTable === 'articulos_catalogo') {
         insertData.nombre = nombre.trim();
         insertData.tabla_origen = 'articulos_catalogo';
+        if (categoria?.trim()) insertData.categoria = categoria.trim();
       } else {
         insertData.descripcion = nombre.trim();
         if (categoria?.trim()) insertData.categoria = categoria.trim();
       }
 
-      const { data, error } = await supabase.from(targetTable)
+      let { data, error } = await supabase.from(targetTable)
         .insert([insertData])
         .select().single();
+
+      // Si articulos_catalogo aún no tiene columna categoria, reintentar sin ella
+      if (error && targetTable === 'articulos_catalogo' && error.code === '42703') {
+        delete insertData.categoria;
+        ({ data, error } = await supabase.from(targetTable)
+          .insert([insertData])
+          .select().single());
+      }
       
       if (error) return res.status(500).json({ error: `Error al crear artículo: ${error.message}` });
       return res.status(201).json({
         articulo: {
           ...data,
           nombre: data.nombre || data.descripcion,
-          categoria: data.categoria || 'Otros',
+          categoria: data.categoria || categoria?.trim() || 'Otros',
           tabla_origen: targetTable,
         }
       });
@@ -284,20 +293,30 @@ module.exports = async function handler(req, res) {
 
       if (targetTable === 'articulos_catalogo') {
         updateData.nombre = nombre.trim();
+        if (categoria !== undefined) updateData.categoria = categoria?.trim() || 'Otros';
       } else {
         updateData.descripcion = nombre.trim();
         if (categoria !== undefined) updateData.categoria = categoria?.trim() || null;
       }
 
-      const { data, error } = await supabase.from(targetTable)
+      let { data, error } = await supabase.from(targetTable)
         .update(updateData)
         .eq('id', id).select().single();
+
+      // Si articulos_catalogo aún no tiene columna categoria, informar o reintentar
+      if (error && targetTable === 'articulos_catalogo' && error.code === '42703') {
+        delete updateData.categoria;
+        ({ data, error } = await supabase.from(targetTable)
+          .update(updateData)
+          .eq('id', id).select().single());
+      }
+
       if (error) return res.status(500).json({ error: `Error al actualizar artículo: ${error.message}` });
       return res.json({
         articulo: {
           ...data,
           nombre: data.nombre || data.descripcion,
-          categoria: data.categoria || 'Otros',
+          categoria: data.categoria || categoria?.trim() || 'Otros',
           tabla_origen: targetTable,
         }
       });
