@@ -254,7 +254,7 @@ module.exports = async function handler(req, res) {
         .select().single();
 
       // Si articulos_catalogo aún no tiene columna categoria, reintentar sin ella
-      if (error && targetTable === 'articulos_catalogo' && error.code === '42703') {
+      if (error && targetTable === 'articulos_catalogo' && (error.code === '42703' || error.code === 'PGRST204')) {
         delete insertData.categoria;
         ({ data, error } = await supabase.from(targetTable)
           .insert([insertData])
@@ -304,7 +304,7 @@ module.exports = async function handler(req, res) {
         .eq('id', id).select().single();
 
       // Si articulos_catalogo aún no tiene columna categoria, informar o reintentar
-      if (error && targetTable === 'articulos_catalogo' && error.code === '42703') {
+      if (error && targetTable === 'articulos_catalogo' && (error.code === '42703' || error.code === 'PGRST204')) {
         delete updateData.categoria;
         ({ data, error } = await supabase.from(targetTable)
           .update(updateData)

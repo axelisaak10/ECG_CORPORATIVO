@@ -836,7 +836,7 @@ app.all('/api/catalogo', async (req, res) => {
       let { data, error } = await supabase.from(targetTable)
         .insert([insertData])
         .select().single();
-      if (error && targetTable === 'articulos_catalogo' && error.code === '42703') {
+      if (error && targetTable === 'articulos_catalogo' && (error.code === '42703' || error.code === 'PGRST204')) {
         delete insertData.categoria;
         ({ data, error } = await supabase.from(targetTable)
           .insert([insertData])
@@ -880,7 +880,7 @@ app.all('/api/catalogo', async (req, res) => {
       let { data, error } = await supabase.from(targetTable)
         .update(updateData)
         .eq('id', id).select().single();
-      if (error && targetTable === 'articulos_catalogo' && error.code === '42703') {
+      if (error && targetTable === 'articulos_catalogo' && (error.code === '42703' || error.code === 'PGRST204')) {
         delete updateData.categoria;
         ({ data, error } = await supabase.from(targetTable)
           .update(updateData)

@@ -37,3 +37,6 @@ CREATE OR REPLACE VIEW vista_articulos_completo AS
   SELECT id, codigo, descripcion AS nombre, unidad, precio, COALESCE(NULLIF(TRIM(categoria), ''), 'Accesorios Varios') AS categoria, NULL AS medidas, 'accesorios_varios' AS tabla_origen FROM accesorios_varios
   UNION ALL
   SELECT id, codigo, nombre, unidad, precio, COALESCE(NULLIF(TRIM(categoria), ''), 'Otros') AS categoria, NULL AS medidas, 'articulos_catalogo' AS tabla_origen FROM articulos_catalogo;
+
+-- 3. Recargar caché de esquema de PostgREST inmediatamente
+NOTIFY pgrst, 'reload schema';
