@@ -331,7 +331,22 @@ const CatalogoManager = ({ title, items, loading, error, columns, onAdd, onEdit,
 // ── Modal genérico ────────────────────────────────────────────────────────────
 const SimpleModal = ({ title, fields, initial = {}, onSave, onClose }) => {
   const [data, setData] = useState(() => Object.fromEntries(fields.map(f => [f.key, initial[f.key] ?? ''])));
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState('');
   const set = (k, v) => setData(d => ({ ...d, [k]: v }));
+
+  const handleSubmit = async () => {
+    setErr('');
+    setSaving(true);
+    try {
+      await onSave(data);
+    } catch (e) {
+      setErr(e?.message || 'Error al guardar cambios.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-[500] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={onClose} />
@@ -341,6 +356,12 @@ const SimpleModal = ({ title, fields, initial = {}, onSave, onClose }) => {
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100"><X size={16} /></button>
         </div>
         <div className="px-6 py-5 space-y-4">
+          {err && (
+            <div className="flex items-center gap-2 bg-red-50 border border-red-100 text-red-600 rounded-xl px-3 py-2 text-xs font-semibold">
+              <AlertCircle size={13} className="flex-shrink-0" />
+              <span>{err}</span>
+            </div>
+          )}
           {fields.map(f => (
             <Field key={f.key} label={f.label}>
               {f.type === 'select' ? (
@@ -355,8 +376,11 @@ const SimpleModal = ({ title, fields, initial = {}, onSave, onClose }) => {
           ))}
         </div>
         <div className="px-6 pb-6 flex gap-3 justify-end border-t border-slate-100 pt-4">
-          <button onClick={onClose} className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm font-bold hover:bg-slate-50">Cancelar</button>
-          <button onClick={() => onSave(data)} className="px-5 py-2 rounded-xl bg-blue-600 text-white text-sm font-bold hover:bg-blue-700">Guardar</button>
+          <button onClick={onClose} disabled={saving} className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm font-bold hover:bg-slate-50 disabled:opacity-50">Cancelar</button>
+          <button onClick={handleSubmit} disabled={saving} className="flex items-center gap-2 px-5 py-2 rounded-xl bg-blue-600 text-white text-sm font-bold hover:bg-blue-700 disabled:opacity-60">
+            {saving && <Loader2 size={13} className="animate-spin" />}
+            {saving ? 'Guardando...' : 'Guardar'}
+          </button>
         </div>
       </div>
     </div>
@@ -1560,17 +1584,21 @@ const CotizacionesComplexSection = ({ currentUser, readOnly = false }) => {
             { key: 'unidad', label: 'Unidad' },
           ]}
           onAdd={async (d) => { 
-            const a = await apiCreateArticulo({ ...d, tabla_origen: d.tabla_origen }); 
-            setCatArticulos(p => [...p, { ...a, nombre: a.nombre || a.descripcion }].sort((a, b) => (a.nombre || a.descripcion).localeCompare(b.nombre || b.descripcion))); 
+            const tablaOrigen = d.tabla_origen || 'articulos_catalogo';
+            const a = await apiCreateArticulo({ ...d, tabla_origen: tablaOrigen }); 
+            const normalized = { ...a, nombre: a.nombre || a.descripcion, tabla_origen: a.tabla_origen || tablaOrigen, categoria: a.categoria || d.categoria || 'Otros' };
+            setCatArticulos(p => [...p, normalized].sort((x, y) => (x.nombre || '').localeCompare(y.nombre || ''))); 
           }}
           onEdit={async (id, d) => { 
             const item = catArticulos.find(i => i.id === id);
-            const a = await apiUpdateArticulo(id, { ...d, tabla_origen: item.tabla_origen }); 
-            setCatArticulos(p => p.map(i => i.id === id ? { ...a, nombre: a.nombre || a.descripcion } : i)); 
+            const tablaOrigen = item?.tabla_origen || 'articulos_catalogo';
+            const a = await apiUpdateArticulo(id, { ...d, tabla_origen: tablaOrigen }); 
+            const normalized = { ...item, ...a, nombre: a.nombre || a.descripcion, tabla_origen: a.tabla_origen || tablaOrigen, categoria: a.categoria || d.categoria || item?.categoria || 'Otros' };
+            setCatArticulos(p => p.map(i => i.id === id ? normalized : i)); 
           }}
           onDelete={async (id) => { 
             const item = catArticulos.find(i => i.id === id);
-            await apiDeleteArticulo(id, item.tabla_origen); 
+            await apiDeleteArticulo(id, item?.tabla_origen || 'articulos_catalogo'); 
             setCatArticulos(p => p.filter(i => i.id !== id)); 
           }}
           addForm={({ initial, onSave, onClose, isEdit }) => (
@@ -1589,11 +1617,12 @@ const CotizacionesComplexSection = ({ currentUser, readOnly = false }) => {
                     { value: 'cables', label: 'Cables' },
                     { value: 'iluminacion', label: 'Iluminación' },
                     { value: 'cajas_registros', label: 'Cajas y Registros' },
-                    { value: 'fontaneria_y_valvulas', label: 'Fontanería' },
+                    { value: 'fontaneria_y_valvulas', label: 'Fontanería y Baños' },
                     { value: 'cajas_y_tableros', label: 'Cajas y Tableros' },
                     { value: 'sistemas_tierra_y_protecciones', label: 'Sistemas Tierra' },
                     { value: 'herramientas_y_estructuras', label: 'Herramientas y Estructuras' },
-                    { value: 'obra_civil', label: 'Obra Civil' },
+                    { value: 'interruptores', label: 'Interruptores' },
+                    { value: 'accesorios_varios', label: 'Accesorios Varios' },
                   ]
                 }]),
                 { key: 'codigo', label: 'Código', placeholder: 'Ej. tpd13, cxlp01...' },

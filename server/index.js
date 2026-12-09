@@ -764,32 +764,94 @@ app.all('/api/catalogo', async (req, res) => {
   // ── Artículos ─────────────────────────────────────────────────────────────
   if (r === 'articulos') {
     if (method === 'GET') {
-      const { data, error } = await supabase.from('articulos_catalogo').select('*').order('nombre');
-      if (error) return res.status(500).json({ error: 'Error al obtener artículos.' });
+      const { data, error } = await supabase.from('vista_articulos_completo').select('*').order('nombre');
+      if (error) {
+        const { data: dataOrig, error: errorOrig } = await supabase.from('articulos_catalogo').select('*').order('nombre');
+        if (errorOrig) return res.status(500).json({ error: 'Error al obtener artículos.' });
+        return res.json({ articulos: dataOrig || [] });
+      }
       return res.json({ articulos: data || [] });
     }
     if (method === 'POST') {
       if (p.nivel < 2) return res.status(403).json({ error: 'Se requiere admin.' });
-      const { nombre, precio, unidad } = req.body;
-      const { data, error } = await supabase.from('articulos_catalogo')
-        .insert([{ nombre: nombre?.trim(), precio: Number(precio) || 0, unidad: unidad?.trim() || 'pza' }])
+      const { nombre, precio, unidad, categoria, codigo, tabla_origen } = req.body;
+      if (!nombre?.trim()) return res.status(400).json({ error: 'El nombre es requerido.' });
+      const targetTable = tabla_origen || 'articulos_catalogo';
+      const insertData = {
+        precio: Number(precio) || 0,
+        unidad: unidad?.trim() || 'pza',
+        codigo: codigo?.trim() || null,
+      };
+      if (targetTable === 'articulos_catalogo') {
+        insertData.nombre = nombre.trim();
+        insertData.tabla_origen = 'articulos_catalogo';
+      } else {
+        insertData.descripcion = nombre.trim();
+        if (categoria?.trim()) insertData.categoria = categoria.trim();
+      }
+      const { data, error } = await supabase.from(targetTable)
+        .insert([insertData])
         .select().single();
-      if (error) return res.status(500).json({ error: 'Error al crear artículo.' });
-      return res.status(201).json({ articulo: data });
+      if (error) return res.status(500).json({ error: `Error al crear artículo: ${error.message}` });
+      return res.status(201).json({
+        articulo: {
+          ...data,
+          nombre: data.nombre || data.descripcion,
+          categoria: data.categoria || 'Otros',
+          tabla_origen: targetTable,
+        }
+      });
     }
     if (method === 'PUT') {
       if (p.nivel < 2) return res.status(403).json({ error: 'Se requiere admin.' });
-      const { nombre, precio, unidad } = req.body;
-      const { data, error } = await supabase.from('articulos_catalogo')
-        .update({ nombre: nombre?.trim(), precio: Number(precio) || 0, unidad: unidad?.trim() || 'pza' })
+      const { nombre, precio, unidad, tabla_origen, codigo, categoria } = req.body;
+      if (!nombre?.trim()) return res.status(400).json({ error: 'El nombre es requerido.' });
+      let targetTable = tabla_origen;
+      if (!targetTable) {
+        const { data: found } = await supabase
+          .from('vista_articulos_completo')
+          .select('tabla_origen')
+          .eq('id', id)
+          .maybeSingle();
+        targetTable = found?.tabla_origen || 'articulos_catalogo';
+      }
+      const updateData = {
+        precio: Number(precio) || 0,
+        unidad: unidad?.trim() || 'pza',
+        codigo: codigo?.trim() || null,
+      };
+      if (targetTable === 'articulos_catalogo') {
+        updateData.nombre = nombre.trim();
+      } else {
+        updateData.descripcion = nombre.trim();
+        if (categoria !== undefined) updateData.categoria = categoria?.trim() || null;
+      }
+      const { data, error } = await supabase.from(targetTable)
+        .update(updateData)
         .eq('id', id).select().single();
-      if (error) return res.status(500).json({ error: 'Error al actualizar artículo.' });
-      return res.json({ articulo: data });
+      if (error) return res.status(500).json({ error: `Error al actualizar artículo: ${error.message}` });
+      return res.json({
+        articulo: {
+          ...data,
+          nombre: data.nombre || data.descripcion,
+          categoria: data.categoria || 'Otros',
+          tabla_origen: targetTable,
+        }
+      });
     }
     if (method === 'DELETE') {
       if (p.nivel < 2) return res.status(403).json({ error: 'Se requiere admin.' });
-      const { error } = await supabase.from('articulos_catalogo').delete().eq('id', id);
-      if (error) return res.status(500).json({ error: 'Error al eliminar artículo.' });
+      let targetTable = req.query.tabla;
+      if (!targetTable || targetTable === 'undefined') {
+        const { data: found } = await supabase
+          .from('vista_articulos_completo')
+          .select('tabla_origen')
+          .eq('id', id)
+          .maybeSingle();
+        targetTable = found?.tabla_origen || 'articulos_catalogo';
+      }
+      const { error } = await supabase.from(targetTable).delete().eq('id', id);
+      if (error) return res.status(500).json({ error: `Error al eliminar artículo: ${error.message}` });
       return res.json({ message: 'Artículo eliminado.' });
     }
   }

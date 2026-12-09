@@ -1,5 +1,5 @@
 // Service Worker para PWA Checador de Asistencia ECG Corporativo
-const CACHE_NAME = 'ecg-asistencia-cache-v1';
+const CACHE_NAME = 'ecg-asistencia-cache-v2';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -45,15 +45,19 @@ self.addEventListener('activate', (event) => {
 
 // Intercepción de peticiones (Offline First para vistas y recursos)
 self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
+  // No interceptar métodos de escritura (POST, PUT, PATCH, DELETE) ni esquemas que no sean http/https (ej. chrome-extension)
+  if (event.request.method !== 'GET') return;
 
-  // Peticiones a la API: intentar red primero, si falla no romper la app
+  const url = new URL(event.request.url);
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+  // Peticiones GET a la API: intentar red primero, si falla devolver estado 503
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(
       fetch(event.request).catch(() => {
         return new Response(
-          JSON.stringify({ offline: true, message: 'Operando en modo sin conexión.' }),
-          { headers: { 'Content-Type': 'application/json' } }
+          JSON.stringify({ offline: true, error: 'Sin conexión a internet.' }),
+          { status: 503, statusText: 'Offline', headers: { 'Content-Type': 'application/json' } }
         );
       })
     );
@@ -64,9 +68,9 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(event.request)
       .then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200) {
+        if (networkResponse && networkResponse.status === 200 && url.origin === self.location.origin) {
           const clone = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
         }
         return networkResponse;
       })
