@@ -145,17 +145,66 @@ module.exports = async function handler(req, res) {
   // ── LOGOUT ────────────────────────────────────────────────────────────────
   if (action === 'logout') {
     if (req.method !== 'POST') return res.status(405).end();
-    const token = req.body?.token;
-    if (!token) return res.status(400).json({ error: 'Token requerido.' });
-    try {
-      const payload = jwt.verify(token, process.env.JWT_SECRET, {
-        issuer: 'ecg-api', audience: 'ecg-app',
-      });
-      await supabase.from('sesiones').delete().eq('token', payload.jti);
-    } catch {
-      await supabase.from('sesiones').delete().eq('token', token);
+    let body = req.body;
+    if (typeof body === 'string') {
+      try { body = JSON.parse(body); } catch { body = {}; }
+    }
+    const authHeader = req.headers.authorization || '';
+    const headerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+    const rawTokens = [];
+    if (Array.isArray(body?.tokens)) rawTokens.push(...body.tokens);
+    if (body?.token) rawTokens.push(body.token);
+    if (headerToken) rawTokens.push(headerToken);
+
+    const uniqueTokens = [...new Set(rawTokens.filter(Boolean))];
+    if (uniqueTokens.length === 0) return res.status(400).json({ error: 'Token requerido.' });
+
+    for (const token of uniqueTokens) {
+      let jti = null;
+      try {
+        const payload = jwt.verify(token, process.env.JWT_SECRET, {
+          issuer: 'ecg-api', audience: 'ecg-app', ignoreExpiration: true,
+        });
+        jti = payload?.jti || null;
+      } catch {
+        // Fallback: si falla issuer/audience en tokens legacy, intentar extraer jti
+        try {
+          const decoded = jwt.decode(token);
+          jti = decoded?.jti || null;
+        } catch { /* ignorar */ }
+      }
+      if (jti) {
+        await supabase.from('sesiones').delete().eq('token', jti);
+      } else {
+        await supabase.from('sesiones').delete().eq('token', token);
+      }
     }
     return res.json({ message: 'Sesión cerrada.' });
+  }
+
+  // ── HEARTBEAT (mantiene activa la sesión al recargar pestaña) ─────────────
+  if (action === 'heartbeat') {
+    if (req.method !== 'POST') return res.status(405).end();
+    const payload = verifyToken(req);
+    if (!payload?.jti || !payload?.sub) return res.status(401).json({ error: 'Sesión inválida.' });
+
+    const nowIso = new Date().toISOString();
+    const { data: updated } = await supabase
+      .from('sesiones')
+      .update({ last_active: nowIso })
+      .eq('token', payload.jti)
+      .select('id');
+
+    // Si la pestaña se recargó (F5) y pagehide alcanzó a borrar la fila, restaurarla con el mismo jti
+    if (!updated || updated.length === 0) {
+      await supabase.from('sesiones').upsert([{
+        usuario_id: payload.sub,
+        token:      payload.jti,
+        user_agent: req.headers['user-agent']?.slice(0, 255) || null,
+        last_active: nowIso,
+      }], { onConflict: 'token' });
+    }
+    return res.json({ ok: true });
   }
 
   // ── REGISTER ──────────────────────────────────────────────────────────────

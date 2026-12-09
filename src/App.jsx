@@ -84,15 +84,83 @@ function useAuth() {
     setCurrentUser(user);
   };
 
-  const logout = async () => {
-    const token = currentUser?.sessionToken;
-    if (token) {
-      try { await fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) }); }
-      catch { /* ignorar errores de red al cerrar sesión */ }
-    }
-    sessionStorage.removeItem('ecg_session');
-    setCurrentUser(null);
+  const getActiveTokens = (userObj = currentUser) => {
+    const tokens = [];
+    if (userObj?.sessionToken) tokens.push(userObj.sessionToken);
+    if (userObj?.impersonatedBy?.sessionToken) tokens.push(userObj.impersonatedBy.sessionToken);
+    return [...new Set(tokens)];
   };
+
+  const logout = async () => {
+    const tokens = getActiveTokens();
+    sessionStorage.removeItem('ecg_session');
+    localStorage.removeItem('ecg_session');
+    setCurrentUser(null);
+
+    if (tokens.length > 0) {
+      try {
+        await fetch('/api/auth/logout?action=logout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: tokens[0], tokens }),
+          keepalive: true,
+        });
+      } catch { /* ignorar errores de red al cerrar sesión */ }
+    }
+  };
+
+  // Cerrar sesión automáticamente en el servidor al cerrar la pestaña o navegador,
+  // y restaurar/mantener activa si solo fue una recarga (F5) mediante heartbeat.
+  useEffect(() => {
+    const tokens = getActiveTokens(currentUser);
+    if (tokens.length === 0) return;
+
+    const sendHeartbeat = () => {
+      const primaryToken = currentUser?.impersonatedBy?.sessionToken || currentUser?.sessionToken;
+      if (!primaryToken) return;
+      fetch('/api/auth/heartbeat?action=heartbeat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${primaryToken}`,
+        },
+        body: '{}',
+      }).catch(() => {});
+    };
+
+    // Al montar (o tras recargar F5), confirmar que la sesión siga registrada en BD
+    sendHeartbeat();
+    const hbInterval = setInterval(sendHeartbeat, 5 * 60 * 1000);
+
+    let sentUnload = false;
+    const handleUnload = () => {
+      if (sentUnload) return;
+      sentUnload = true;
+      const payload = JSON.stringify({ token: tokens[0], tokens });
+      try {
+        if (navigator.sendBeacon) {
+          const blob = new Blob([payload], { type: 'application/json' });
+          navigator.sendBeacon('/api/auth/logout?action=logout', blob);
+        } else {
+          fetch('/api/auth/logout?action=logout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: payload,
+            keepalive: true,
+          });
+        }
+      } catch { /* ignorar */ }
+    };
+
+    window.addEventListener('pagehide', handleUnload);
+    window.addEventListener('beforeunload', handleUnload);
+
+    return () => {
+      clearInterval(hbInterval);
+      window.removeEventListener('pagehide', handleUnload);
+      window.removeEventListener('beforeunload', handleUnload);
+    };
+  }, [currentUser?.sessionToken, currentUser?.impersonatedBy?.sessionToken]);
 
   const impersonate = (targetUser) => {
     const impersonated = { ...targetUser, impersonatedBy: currentUser };
@@ -315,8 +383,8 @@ function App() {
   const navigate = useNavigate();
   const { currentUser, login, logout, impersonate, stopImpersonating } = useAuth();
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/');
   };
 

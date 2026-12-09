@@ -147,19 +147,62 @@ app.post('/api/auth/login', async (req, res) => {
 
 // ── POST /api/auth/logout ─────────────────────────────────────────────────────
 app.post('/api/auth/logout', async (req, res) => {
-  const token = req.body?.token;
-  if (!token) return res.status(400).json({ error: 'Token requerido.' });
+  let body = req.body;
+  if (typeof body === 'string') {
+    try { body = JSON.parse(body); } catch { body = {}; }
+  }
+  const authHeader = req.headers.authorization || '';
+  const headerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+  const rawTokens = [];
+  if (Array.isArray(body?.tokens)) rawTokens.push(...body.tokens);
+  if (body?.token) rawTokens.push(body.token);
+  if (headerToken) rawTokens.push(headerToken);
 
-  // Intentar extraer el jti del JWT para borrar la sesión correcta
-  try {
-    const payload = jwt.verify(token, getSecret());
-    await supabase.from('sesiones').delete().eq('token', payload.jti);
-  } catch {
-    // Token inválido o expirado — borrar por valor igual (compatibilidad)
-    await supabase.from('sesiones').delete().eq('token', token);
+  const uniqueTokens = [...new Set(rawTokens.filter(Boolean))];
+  if (uniqueTokens.length === 0) return res.status(400).json({ error: 'Token requerido.' });
+
+  for (const token of uniqueTokens) {
+    let jti = null;
+    try {
+      const payload = jwt.verify(token, getSecret(), { ignoreExpiration: true });
+      jti = payload?.jti || null;
+    } catch {
+      try {
+        const decoded = jwt.decode(token);
+        jti = decoded?.jti || null;
+      } catch { /* ignorar */ }
+    }
+    if (jti) {
+      await supabase.from('sesiones').delete().eq('token', jti);
+    } else {
+      await supabase.from('sesiones').delete().eq('token', token);
+    }
   }
 
   return res.json({ message: 'Sesión cerrada.' });
+});
+
+// ── POST /api/auth/heartbeat ──────────────────────────────────────────────────
+app.post('/api/auth/heartbeat', async (req, res) => {
+  const payload = verifyToken(req);
+  if (!payload?.jti || !payload?.sub) return res.status(401).json({ error: 'Sesión inválida.' });
+
+  const nowIso = new Date().toISOString();
+  const { data: updated } = await supabase
+    .from('sesiones')
+    .update({ last_active: nowIso })
+    .eq('token', payload.jti)
+    .select('id');
+
+  if (!updated || updated.length === 0) {
+    await supabase.from('sesiones').upsert([{
+      usuario_id: payload.sub,
+      token:      payload.jti,
+      user_agent: req.headers['user-agent']?.slice(0, 255) || null,
+      last_active: nowIso,
+    }], { onConflict: 'token' });
+  }
+  return res.json({ ok: true });
 });
 
 // ── POST /api/auth/impersonate ────────────────────────────────────────────────
