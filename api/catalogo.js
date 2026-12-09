@@ -367,7 +367,7 @@ module.exports = async function handler(req, res) {
 
     if (req.method === 'POST') {
       if (nivel < 2) return res.status(403).json({ error: 'Se requiere admin.' });
-      const { cliente_id, descripcion, articulos, herramientas, empleados, horas, dias, semanas, meses, totales, total } = req.body;
+      const { cliente_id, descripcion, articulos, herramientas, empleados, horas, dias, semanas, meses, metros_cuadrados, precio_m2, porcentaje_tiempo, totales, total } = req.body;
       if (!cliente_id) return res.status(400).json({ error: 'El cliente es requerido.' });
       const { data, error } = await supabase.from('cotizaciones')
         .insert([{
@@ -375,6 +375,8 @@ module.exports = async function handler(req, res) {
           descripcion: descripcion?.trim() || null, estado: 'pendiente',
           articulos: articulos || [], herramientas: herramientas || [], empleados: empleados || [],
           horas: Number(horas) || 0, dias: Number(dias) || 0, semanas: Number(semanas) || 0, meses: Number(meses) || 0,
+          metros_cuadrados: Number(metros_cuadrados) || 0, precio_m2: Number(precio_m2) || 0,
+          porcentaje_tiempo: Number(porcentaje_tiempo) || 0,
           totales: totales || {}, total: Number(total) || 0,
         }])
         .select('*, clientes(nombre, empresa)').single();
@@ -386,7 +388,7 @@ module.exports = async function handler(req, res) {
       const fields = req.body;
       let update   = { updated_at: new Date().toISOString() };
       if (nivel >= 2) {
-        ['estado','cliente_id','descripcion','articulos','herramientas','empleados','horas','dias','semanas','meses','totales','total']
+        ['estado','cliente_id','descripcion','articulos','herramientas','empleados','horas','dias','semanas','meses','metros_cuadrados','precio_m2','porcentaje_tiempo','totales','total']
           .forEach(k => { if (fields[k] !== undefined) update[k] = fields[k]; });
       } else {
         if (fields.estado === undefined) return res.status(403).json({ error: 'Solo puedes cambiar el estado.' });

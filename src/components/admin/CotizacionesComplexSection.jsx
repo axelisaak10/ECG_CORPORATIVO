@@ -588,6 +588,22 @@ const CotizacionForm = ({
 
   const isDraft = initial?.isDraft || false;
 
+  // Sincronizar campos cuando cambia el borrador o cotización a editar
+  useEffect(() => {
+    setClienteId(initial?.cliente_id || '');
+    setDescripcion(initial?.descripcion || '');
+    setArticulos((initial?.articulos || []).map(a => ({ ...a, _id: a._id || uid(), margen: a.margen || 0 })));
+    setHerramientas((initial?.herramientas || []).map(h => ({ ...h, _id: h._id || uid(), margen: h.margen || 0 })));
+    setEmpleados(initial?.empleados || []);
+    setHoras(initial?.horas || 0);
+    setDias(initial?.dias || 0);
+    setSemanas(initial?.semanas || 0);
+    setMeses(initial?.meses || 0);
+    setMetrosCuadrados(initial?.metros_cuadrados || 0);
+    setPrecioM2(initial?.precio_m2 || 0);
+    setPorcentajeTiempo(initial?.porcentaje_tiempo ?? '');
+  }, [initial]);
+
   // ── Totals ──
   const totalDias         = calcTotalDias(horas, dias, semanas, meses);
   const totalArticulos    = articulos.reduce((s, a) => s + a.precio * (1 + (a.margen || 0) / 100) * a.cantidad, 0);
@@ -708,10 +724,20 @@ const CotizacionForm = ({
     onSaveDraft({
       id: initial?.id,
       isDraft: true,
-      cliente_id: clienteId, descripcion, articulos, herramientas, empleados,
-      horas, dias, semanas, meses,
+      cliente_id: clienteId,
+      descripcion: descripcion || '',
+      articulos,
+      herramientas,
+      empleados,
+      horas,
+      dias,
+      semanas,
+      meses,
       metros_cuadrados: parseFloat(metrosCuadrados) || 0,
       precio_m2:        parseFloat(precioM2)        || 0,
+      porcentaje_tiempo: porcentajeTiempo ?? '',
+      totales: { articulos: totalArticulos, herramientas: totalHerramientas, tiempo: totalTiempo, m2: totalM2, porcentaje_tiempo: pct },
+      total,
     });
   };
 
@@ -1310,13 +1336,14 @@ const BorradoresListTab = ({ drafts, clientes, onResume, onDelete }) => {
         const countArts = (d.articulos?.length || 0) + (d.herramientas?.length || 0);
 
         return (
-          <div key={d.id} className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex justify-between items-center hover:border-blue-200 transition-colors">
-            <div>
+          <div key={d.id} className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex justify-between items-center gap-4 hover:border-blue-200 transition-colors">
+            <div className="min-w-0 flex-1">
               <p className="font-black text-slate-800 text-base">{nombreCliente}</p>
-              <p className="text-sm text-slate-500 line-clamp-1">{d.descripcion || 'Sin descripción'}</p>
+              <p className="text-sm text-slate-500 whitespace-pre-line line-clamp-2">{d.descripcion?.trim() || 'Sin descripción'}</p>
               <div className="flex items-center gap-3 mt-2 text-xs font-bold text-slate-400">
                 <span className="flex items-center gap-1"><Clock size={12}/> {new Date(d.timestamp).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })}</span>
                 {countArts > 0 && <span>• {countArts} {countArts === 1 ? 'ítem' : 'ítems'}</span>}
+                {d.total > 0 && <span className="text-blue-600">• {fmt(d.total)}</span>}
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -1398,17 +1425,23 @@ const CotizacionesComplexSection = ({ currentUser, readOnly = false }) => {
   };
 
   const handleSaveDraft = (payload) => {
-    const newDraft = { ...payload, timestamp: Date.now() };
-    let newDrafts = [...drafts];
-    if (newDraft.id) {
-      const idx = newDrafts.findIndex(d => d.id === newDraft.id);
-      if (idx >= 0) newDrafts[idx] = newDraft;
-      else newDrafts.push(newDraft);
-    } else {
-      newDrafts.push({ ...newDraft, id: 'draft_' + Date.now(), isDraft: true });
-    }
-    setDrafts(newDrafts);
-    localStorage.setItem('ecg_cotizacion_drafts', JSON.stringify(newDrafts));
+    const newDraft = {
+      ...payload,
+      descripcion: String(payload.descripcion || ''),
+      timestamp: Date.now(),
+    };
+    setDrafts(prev => {
+      const next = [...prev];
+      if (newDraft.id) {
+        const idx = next.findIndex(d => d.id === newDraft.id);
+        if (idx >= 0) next[idx] = { ...next[idx], ...newDraft };
+        else next.push(newDraft);
+      } else {
+        next.push({ ...newDraft, id: 'draft_' + Date.now(), isDraft: true });
+      }
+      localStorage.setItem('ecg_cotizacion_drafts', JSON.stringify(next));
+      return next;
+    });
     setShowForm(false);
     setEditCot(null);
   };
@@ -1518,6 +1551,7 @@ const CotizacionesComplexSection = ({ currentUser, readOnly = false }) => {
       {activeTab === 'cotizaciones' && (
         inFormMode ? (
           <CotizacionForm
+            key={editCot?.id || 'new'}
             {...formProps}
             initial={editCot}
             isEdit={!!editCot && !editCot.isDraft}
