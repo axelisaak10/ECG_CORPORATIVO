@@ -97,8 +97,20 @@ module.exports = async function handler(req, res) {
     }
 
     if (resource === 'asistencias') {
-      const fecha = req.query.fecha || new Date().toISOString().split('T')[0];
-      const { data, error } = await sb.from('asistencias').select('*').eq('fecha', fecha).order('created_at', { ascending: false });
+      const { fecha, fecha_inicio, fecha_fin, usuario_id, all } = req.query;
+      let q = sb.from('asistencias').select('*');
+
+      if (fecha_inicio || fecha_fin || usuario_id || all === '1') {
+        if (fecha_inicio) q = q.gte('fecha', fecha_inicio);
+        if (fecha_fin)    q = q.lte('fecha', fecha_fin);
+        if (usuario_id)   q = q.eq('usuario_id', Number(usuario_id));
+        q = q.order('fecha', { ascending: false }).order('created_at', { ascending: false }).limit(2000);
+      } else {
+        const fechaTarget = fecha || new Date().toISOString().split('T')[0];
+        q = q.eq('fecha', fechaTarget).order('created_at', { ascending: false });
+      }
+
+      const { data, error } = await q;
       if (error) {
         if (error.code === '42P01') {
           // La tabla no ha sido creada aún en Supabase: devolver lista vacía en lugar de 500
@@ -174,6 +186,150 @@ module.exports = async function handler(req, res) {
   const supabase         = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
   const { nivel, sub: userId } = payload;
   const id               = req.query.id;
+
+  // ── PERSONAL PARA LISTA DE ASISTENCIA (trabajadores, admins y superadmins) ─
+  if (resource === 'personal_asistencia') {
+    if (nivel < 1) return res.status(403).json({ error: 'Sin permiso.' });
+    if (req.method === 'GET') {
+      const { data, error } = await supabase
+        .from('Usuarios')
+        .select('id, "Nombre Completo", "Correo", nivel, "AvatarURL"')
+        .gte('nivel', 1)
+        .is('deleted_at', null)
+        .order('nivel', { ascending: false })
+        .order('id', { ascending: true });
+      if (error) return res.status(500).json({ error: error.message });
+
+      const defaultPhotos = {
+        'erasmo': '/assets/miembros/erasmo_cuaya.jpeg',
+        'adelfo': '/assets/miembros/adelfo.jpeg',
+        'axel': '/assets/miembros/axel.jpeg',
+        'rayo': '/assets/miembros/maria_rayo.jpeg',
+        'maria': '/assets/miembros/maria_rayo.jpeg',
+        'francisco': '/assets/miembros/francisco.jpeg',
+        'roberto': '/assets/miembros/roberto.jpeg'
+      };
+
+      const personal = (data || []).map((u) => {
+        const rawName = u['Nombre Completo'];
+        const nombre = Array.isArray(rawName) ? rawName[0] : (rawName || 'Colaborador');
+        const rol = u.nivel >= 3 ? 'Super Admin' : u.nivel >= 2 ? 'Administrador' : 'Trabajador';
+        const lower = nombre.toLowerCase();
+        let foto = u['AvatarURL'] || '';
+        if (!foto) {
+          for (const [key, path] of Object.entries(defaultPhotos)) {
+            if (lower.includes(key)) { foto = path; break; }
+          }
+        }
+        return {
+          id: String(u.id),
+          nombre,
+          correo: u['Correo'] || '',
+          nivel: u.nivel,
+          rol,
+          foto_url: foto,
+        };
+      });
+      return res.json({ personal });
+    }
+  }
+
+  // ── GESTIÓN DE ASISTENCIAS (EXCLUSIVO SUPER ADMINISTRADOR, nivel >= 3) ─────
+  if (resource === 'asistencias_admin') {
+    if (nivel < 3) {
+      return res.status(403).json({ error: 'Solo el Super Administrador puede registrar, editar o eliminar asistencias.' });
+    }
+
+    const normalizeHora = (horaVal) => {
+      if (!horaVal) return new Date().toTimeString().split(' ')[0];
+      const match = String(horaVal).match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(a\.?\s*m\.?|p\.?\s*m\.?|am|pm)?/i);
+      if (!match) return String(horaVal).trim();
+      let [, h, m, s, meridian] = match;
+      let hh = parseInt(h, 10);
+      if (meridian) {
+        const isPM = /p/i.test(meridian);
+        if (isPM && hh < 12) hh += 12;
+        if (!isPM && hh === 12) hh = 0;
+      }
+      return `${String(hh).padStart(2, '0')}:${m}:${s || '00'}`;
+    };
+
+    if (req.method === 'POST') {
+      const { usuario_id, empleado_id, usuario_nombre, empleado_nombre, tipo, fecha, hora, overwrite } = req.body;
+      const uid = usuario_id || empleado_id;
+      if (!uid) return res.status(400).json({ error: 'usuario_id requerido.' });
+      const tipoVal = tipo === 'salida' ? 'salida' : 'entrada';
+      const fechaVal = fecha || new Date().toISOString().split('T')[0];
+      const horaFinal = normalizeHora(hora);
+
+      const row = {
+        usuario_id: Number(uid),
+        usuario_nombre: (usuario_nombre || empleado_nombre || 'Colaborador').trim(),
+        tipo: tipoVal,
+        fecha: fechaVal,
+        hora: horaFinal,
+        dispositivo: 'panel-superadmin',
+      };
+
+      const query = overwrite
+        ? supabase.from('asistencias').upsert([row], { onConflict: 'usuario_id,fecha,tipo' }).select().maybeSingle()
+        : supabase.from('asistencias').insert([row]).select().maybeSingle();
+
+      const { data, error } = await query;
+      if (error) {
+        if (error.code === '23505') {
+          return res.status(409).json({ error: `Ya existe un registro de ${tipoVal} para este usuario en la fecha ${fechaVal}.` });
+        }
+        return res.status(500).json({ error: error.message });
+      }
+      return res.status(201).json({
+        asistencia: {
+          ...data,
+          empleado_id: String(data.usuario_id),
+          usuario_id: String(data.usuario_id),
+          empleado_nombre: data.usuario_nombre,
+        },
+      });
+    }
+
+    if (req.method === 'PUT' && id) {
+      const { hora, fecha, tipo, usuario_nombre } = req.body;
+      const updateData = { dispositivo: 'panel-superadmin' };
+      if (hora !== undefined) updateData.hora = normalizeHora(hora);
+      if (fecha) updateData.fecha = fecha;
+      if (tipo && ['entrada', 'salida'].includes(tipo)) updateData.tipo = tipo;
+      if (usuario_nombre?.trim()) updateData.usuario_nombre = usuario_nombre.trim();
+
+      const { data, error } = await supabase
+        .from('asistencias')
+        .update(updateData)
+        .eq('id', id)
+        .select()
+        .maybeSingle();
+
+      if (error) {
+        if (error.code === '23505') {
+          return res.status(409).json({ error: 'Ya existe otro registro de ese tipo en la misma fecha para este usuario.' });
+        }
+        return res.status(500).json({ error: error.message });
+      }
+      if (!data) return res.status(404).json({ error: 'Registro de asistencia no encontrado.' });
+      return res.json({
+        asistencia: {
+          ...data,
+          empleado_id: String(data.usuario_id),
+          usuario_id: String(data.usuario_id),
+          empleado_nombre: data.usuario_nombre,
+        },
+      });
+    }
+
+    if (req.method === 'DELETE' && id) {
+      const { error } = await supabase.from('asistencias').delete().eq('id', id);
+      if (error) return res.status(500).json({ error: error.message });
+      return res.json({ message: 'Registro de asistencia eliminado.' });
+    }
+  }
 
   // ── CLIENTES ───────────────────────────────────────────────────────────────
   if (resource === 'clientes') {

@@ -743,6 +743,58 @@ export async function apiGetAsistenciasHoy() {
   }
 }
 
+export async function apiGetPersonalAsistencia() {
+  const res = await fetch(`${BASE_URL}/api/catalogo?r=personal_asistencia`, { headers: authHeaders(false) });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Error al obtener la lista de personal.');
+  return data.personal || [];
+}
+
+export async function apiGetAsistencias({ fecha, fechaInicio, fechaFin, usuarioId } = {}) {
+  const params = new URLSearchParams({ r: 'asistencias' });
+  if (fecha)       params.set('fecha', fecha);
+  if (fechaInicio) params.set('fecha_inicio', fechaInicio);
+  if (fechaFin)    params.set('fecha_fin', fechaFin);
+  if (usuarioId)   params.set('usuario_id', String(usuarioId));
+
+  const res = await fetch(`${BASE_URL}/api/catalogo?${params.toString()}`, { headers: authHeaders(false) });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Error al obtener asistencias.');
+  return { asistencias: data.asistencias || [], warning: data.warning || null };
+}
+
+export async function apiAdminCreateAsistencia({ usuario_id, usuario_nombre, tipo, fecha, hora, overwrite = false }) {
+  const res = await fetch(`${BASE_URL}/api/catalogo?r=asistencias_admin`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ usuario_id, usuario_nombre, tipo, fecha, hora, overwrite }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Error al registrar asistencia.');
+  return data.asistencia;
+}
+
+export async function apiAdminUpdateAsistencia(id, { hora, fecha, tipo, usuario_nombre }) {
+  const res = await fetch(`${BASE_URL}/api/catalogo?r=asistencias_admin&id=${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: authHeaders(),
+    body: JSON.stringify({ hora, fecha, tipo, usuario_nombre }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Error al actualizar asistencia.');
+  return data.asistencia;
+}
+
+export async function apiAdminDeleteAsistencia(id) {
+  const res = await fetch(`${BASE_URL}/api/catalogo?r=asistencias_admin&id=${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: authHeaders(false),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Error al eliminar asistencia.');
+  return data;
+}
+
 // ── Inventario & Trazabilidad ──────────────────────────────────────────────
 export async function apiGetInventario(resource = 'all') {
   const res = await fetch(`${BASE_URL}/api/inventario?r=${resource}`, { headers: authHeaders(false) });

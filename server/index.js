@@ -1,4 +1,5 @@
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 const express      = require('express');
 const cors         = require('cors');
 const { createClient } = require('@supabase/supabase-js');
@@ -207,13 +208,14 @@ app.post('/api/auth/heartbeat', async (req, res) => {
 
 // ── POST /api/auth/impersonate ────────────────────────────────────────────────
 app.post('/api/auth/impersonate', async (req, res) => {
-  const { adminToken, targetUserId } = req.body;
-  if (!adminToken || !targetUserId)
+  const token = (req.headers['authorization'] || '').replace(/^Bearer\s+/i, '') || req.body?.adminToken;
+  const { targetUserId } = req.body || {};
+  if (!token || !targetUserId)
     return res.status(400).json({ error: 'adminToken y targetUserId requeridos.' });
 
   let payload;
   try {
-    payload = jwt.verify(adminToken, getSecret());
+    payload = jwt.verify(token, getSecret());
   } catch {
     return res.status(401).json({ error: 'Sesión de administrador inválida.' });
   }
@@ -222,17 +224,24 @@ app.post('/api/auth/impersonate', async (req, res) => {
     return res.status(403).json({ error: 'Se requiere nivel superadmin.' });
 
   const { data: target } = await supabase
-    .from('Usuarios').select('id, "Nombre Completo", "Correo", nivel').eq('id', targetUserId).maybeSingle();
+    .from('Usuarios').select('id, "Nombre Completo", "Correo", nivel, "Telefono", "RFC_CURP", "Empresa", "AvatarURL"').eq('id', targetUserId).maybeSingle();
   if (!target) return res.status(404).json({ error: 'Usuario no encontrado.' });
 
+  const jti = randomUUID();
+  const sessionToken = signToken({ userId: target.id, nivel: target.nivel, jti });
   const rawName = target['Nombre Completo'];
   return res.json({
     user: {
-      id:    target.id,
-      name:  Array.isArray(rawName) ? rawName[0] : rawName,
-      email: target['Correo'],
-      role:  target.nivel >= 1 ? 'admin' : 'user',
-      nivel: target.nivel,
+      id:         target.id,
+      name:       Array.isArray(rawName) ? rawName[0] : rawName,
+      email:      target['Correo'],
+      role:       target.nivel >= 1 ? 'admin' : 'user',
+      nivel:      target.nivel,
+      sessionToken,
+      telefono:   target['Telefono']  || '',
+      rfc_curp:   target['RFC_CURP']  || '',
+      empresa:    target['Empresa']   || '',
+      avatar_url: target['AvatarURL'] || '',
     },
   });
 });
@@ -416,56 +425,135 @@ app.post('/api/auth/reset-password', async (req, res) => {
   return res.json({ message: 'Contraseña actualizada correctamente. Ya puedes iniciar sesión.' });
 });
 
-// ── GET /api/users ────────────────────────────────────────────────────────────
-app.get('/api/users', async (req, res) => {
+// ── /api/users (Gestión de usuarios y anuncios) ──────────────────────────────
+app.all('/api/users', async (req, res) => {
+  const resource = req.query?.resource;
+
+  // ── RECURSO: ANUNCIOS (?resource=anuncios) ──────────────────────────────
+  if (resource === 'anuncios') {
+    // GET público (sin token) — anuncios activos por destino
+    if (req.method === 'GET' && (!req.headers.authorization || req.query.destino)) {
+      const destino = req.query.destino;
+      const today   = new Date().toISOString().split('T')[0];
+      let query = supabase
+        .from('anuncios')
+        .select('id,titulo,subtitulo,cuerpo,tipo,icono,badge,destino,cta_texto,cta_link,imagen_url,fecha_fin,activo,solo_imagen')
+        .eq('activo', true)
+        .or(`fecha_fin.is.null,fecha_fin.gte.${today}`)
+        .order('created_at', { ascending: false });
+      if (destino) query = query.eq('destino', destino);
+      const { data, error } = await query;
+      if (error) return res.json({ anuncios: [] });
+      return res.json({ anuncios: data || [] });
+    }
+
+    const payload = verifyToken(req);
+    if (!payload) return res.status(401).json({ error: 'Token inválido o expirado.' });
+    const { sub: userId, nivel } = payload;
+
+    if (req.method === 'GET') {
+      if (nivel < 1) return res.status(403).json({ error: 'Sin permiso.' });
+      const { data, error } = await supabase.from('anuncios').select('*').order('created_at', { ascending: false });
+      if (error) return res.status(500).json({ error: 'Error al obtener anuncios.' });
+      return res.json({ anuncios: data || [] });
+    }
+
+    if (req.method === 'POST') {
+      if (nivel < 1) return res.status(403).json({ error: 'Sin permiso.' });
+      const { titulo, subtitulo, cuerpo, tipo, icono, badge, destino, cta_texto, cta_link, imagen_url, fecha_fin, activo, solo_imagen } = req.body;
+      let finalTitulo = titulo?.trim();
+      let finalCuerpo = cuerpo?.trim();
+      if (solo_imagen) {
+        if (!imagen_url?.trim()) return res.status(400).json({ error: 'La URL de la imagen es requerida.' });
+        if (!finalTitulo) finalTitulo = 'Anuncio de Imagen';
+        if (!finalCuerpo) finalCuerpo = 'Contenido de imagen';
+      } else {
+        if (!finalTitulo) return res.status(400).json({ error: 'El título es requerido.' });
+        if (!finalCuerpo) return res.status(400).json({ error: 'El cuerpo es requerido.' });
+      }
+
+      const { data: userRow } = await supabase.from('Usuarios').select('"Nombre Completo"').eq('id', userId).maybeSingle();
+      const rawName = userRow?.['Nombre Completo'];
+      const userName = Array.isArray(rawName) ? rawName[0] : (rawName || 'Desconocido');
+
+      const { data, error } = await supabase.from('anuncios').insert([{
+        titulo: finalTitulo, subtitulo: subtitulo?.trim() || '',
+        cuerpo: finalCuerpo, tipo: tipo || 'aviso', icono: icono || 'Bell',
+        badge: badge?.trim() || '', destino: destino || 'portal',
+        cta_texto: cta_texto?.trim() || '', cta_link: cta_link?.trim() || '',
+        imagen_url: imagen_url?.trim() || '', fecha_fin: fecha_fin || null,
+        activo: activo !== undefined ? activo : true,
+        solo_imagen: !!solo_imagen,
+        creado_por: userName, usuario_id: userId,
+      }]).select().single();
+      if (error) return res.status(500).json({ error: error.message || 'Error al crear anuncio.' });
+      return res.status(201).json({ anuncio: data });
+    }
+
+    if (req.method === 'PATCH') {
+      if (nivel < 1) return res.status(403).json({ error: 'Sin permiso.' });
+      const id = req.query.id;
+      if (!id) return res.status(400).json({ error: 'ID requerido.' });
+      const allowed = ['titulo','subtitulo','cuerpo','tipo','icono','badge','destino','cta_texto','cta_link','imagen_url','fecha_fin','activo','solo_imagen'];
+      const updates = {};
+      for (const k of allowed) { if (k in req.body) updates[k] = req.body[k]; }
+      const { data, error } = await supabase.from('anuncios').update(updates).eq('id', id).select().single();
+      if (error) return res.status(500).json({ error: error.message || 'Error al actualizar.' });
+      return res.json({ anuncio: data });
+    }
+
+    if (req.method === 'DELETE') {
+      if (nivel < 2) return res.status(403).json({ error: 'Se requiere Admin.' });
+      const id = req.query.id;
+      if (!id) return res.status(400).json({ error: 'ID requerido.' });
+      const { error } = await supabase.from('anuncios').delete().eq('id', id);
+      if (error) return res.status(500).json({ error: error.message || 'Error al eliminar.' });
+      return res.json({ ok: true });
+    }
+  }
+
+  // ── RECURSO: USUARIOS ───────────────────────────────────────────────────────
   const payload = verifyToken(req);
   if (!payload) return res.status(401).json({ error: 'Token inválido o expirado.' });
-  if (payload.nivel < 1) return res.status(403).json({ error: 'Sin permiso.' });
 
-  const { data, error } = await supabase
-    .from('Usuarios').select('id, "Nombre Completo", "Correo", nivel').order('id', { ascending: true });
-  if (error) return res.status(500).json({ error: 'Error al obtener usuarios.' });
+  if (req.method === 'GET') {
+    if (payload.nivel < 1) return res.status(403).json({ error: 'Sin permiso.' });
+    const { data, error } = await supabase
+      .from('Usuarios').select('id, "Nombre Completo", "Correo", nivel').order('id', { ascending: true });
+    if (error) return res.status(500).json({ error: 'Error al obtener usuarios.' });
 
-  const users = (data || []).map(u => {
-    const rawName = u['Nombre Completo'];
-    return {
-      id:    u.id,
-      name:  Array.isArray(rawName) ? rawName[0] : rawName,
-      email: u['Correo'],
-      nivel: u.nivel,
-      role:  u.nivel >= 3 ? 'superadmin' : u.nivel >= 2 ? 'admin' : u.nivel >= 1 ? 'trabajador' : 'user',
-    };
-  });
+    const users = (data || []).map(u => {
+      const rawName = u['Nombre Completo'];
+      return {
+        id:    u.id,
+        name:  Array.isArray(rawName) ? rawName[0] : rawName,
+        email: u['Correo'],
+        nivel: u.nivel,
+        role:  u.nivel >= 3 ? 'superadmin' : u.nivel >= 2 ? 'admin' : u.nivel >= 1 ? 'trabajador' : 'user',
+      };
+    });
+    return res.json({ users });
+  }
 
-  return res.json({ users });
-});
+  if (req.method === 'PUT') {
+    if (payload.nivel < 3) return res.status(403).json({ error: 'Se requiere superadmin.' });
+    const { id, nivel } = req.body;
+    if (id == null || nivel == null) return res.status(400).json({ error: 'id y nivel requeridos.' });
+    const { error } = await supabase.from('Usuarios').update({ nivel: Number(nivel) }).eq('id', id);
+    if (error) return res.status(500).json({ error: 'Error al actualizar usuario.' });
+    return res.json({ message: 'Nivel actualizado.' });
+  }
 
-// ── PUT /api/users ────────────────────────────────────────────────────────────
-app.put('/api/users', async (req, res) => {
-  const payload = verifyToken(req);
-  if (!payload) return res.status(401).json({ error: 'Token inválido o expirado.' });
-  if (payload.nivel < 3) return res.status(403).json({ error: 'Se requiere superadmin.' });
+  if (req.method === 'DELETE') {
+    if (payload.nivel < 3) return res.status(403).json({ error: 'Se requiere superadmin.' });
+    const { id } = req.body;
+    if (!id) return res.status(400).json({ error: 'id requerido.' });
+    const { error } = await supabase.from('Usuarios').delete().eq('id', id);
+    if (error) return res.status(500).json({ error: 'Error al eliminar usuario.' });
+    return res.json({ message: 'Usuario eliminado.' });
+  }
 
-  const { id, nivel } = req.body;
-  if (id == null || nivel == null) return res.status(400).json({ error: 'id y nivel requeridos.' });
-
-  const { error } = await supabase.from('Usuarios').update({ nivel: Number(nivel) }).eq('id', id);
-  if (error) return res.status(500).json({ error: 'Error al actualizar usuario.' });
-  return res.json({ message: 'Nivel actualizado.' });
-});
-
-// ── DELETE /api/users ─────────────────────────────────────────────────────────
-app.delete('/api/users', async (req, res) => {
-  const payload = verifyToken(req);
-  if (!payload) return res.status(401).json({ error: 'Token inválido o expirado.' });
-  if (payload.nivel < 3) return res.status(403).json({ error: 'Se requiere superadmin.' });
-
-  const { id } = req.body;
-  if (!id) return res.status(400).json({ error: 'id requerido.' });
-
-  const { error } = await supabase.from('Usuarios').delete().eq('id', id);
-  if (error) return res.status(500).json({ error: 'Error al eliminar usuario.' });
-  return res.json({ message: 'Usuario eliminado.' });
+  return res.status(405).json({ error: 'Método no permitido.' });
 });
 
 // ── GET /api/tareas ───────────────────────────────────────────────────────────
@@ -699,8 +787,20 @@ app.all('/api/catalogo', async (req, res) => {
       return res.json({ empleados });
     }
     if (r === 'asistencias') {
-      const fecha = req.query.fecha || new Date().toISOString().split('T')[0];
-      const { data, error } = await supabase.from('asistencias').select('*').eq('fecha', fecha).order('created_at', { ascending: false });
+      const { fecha, fecha_inicio, fecha_fin, usuario_id, all } = req.query;
+      let q = supabase.from('asistencias').select('*');
+
+      if (fecha_inicio || fecha_fin || usuario_id || all === '1') {
+        if (fecha_inicio) q = q.gte('fecha', fecha_inicio);
+        if (fecha_fin)    q = q.lte('fecha', fecha_fin);
+        if (usuario_id)   q = q.eq('usuario_id', Number(usuario_id));
+        q = q.order('fecha', { ascending: false }).order('created_at', { ascending: false }).limit(2000);
+      } else {
+        const fechaTarget = fecha || new Date().toISOString().split('T')[0];
+        q = q.eq('fecha', fechaTarget).order('created_at', { ascending: false });
+      }
+
+      const { data, error } = await q;
       if (error) {
         if (error.code === '42P01') {
           return res.json({ asistencias: [], warning: 'Tabla asistencias aún no creada en Supabase' });
@@ -769,6 +869,150 @@ app.all('/api/catalogo', async (req, res) => {
 
   const p = verifyToken(req);
   if (!p) return res.status(401).json({ error: 'Token inválido o expirado.' });
+
+  // ── Personal para lista de asistencia (trabajadores, admins y superadmins) ──
+  if (r === 'personal_asistencia') {
+    if (p.nivel < 1) return res.status(403).json({ error: 'Sin permiso.' });
+    if (method === 'GET') {
+      const { data, error } = await supabase
+        .from('Usuarios')
+        .select('id, "Nombre Completo", "Correo", nivel, "AvatarURL"')
+        .gte('nivel', 1)
+        .is('deleted_at', null)
+        .order('nivel', { ascending: false })
+        .order('id', { ascending: true });
+      if (error) return res.status(500).json({ error: error.message });
+
+      const defaultPhotos = {
+        'erasmo': '/assets/miembros/erasmo_cuaya.jpeg',
+        'adelfo': '/assets/miembros/adelfo.jpeg',
+        'axel': '/assets/miembros/axel.jpeg',
+        'rayo': '/assets/miembros/maria_rayo.jpeg',
+        'maria': '/assets/miembros/maria_rayo.jpeg',
+        'francisco': '/assets/miembros/francisco.jpeg',
+        'roberto': '/assets/miembros/roberto.jpeg'
+      };
+
+      const personal = (data || []).map((u) => {
+        const rawName = u['Nombre Completo'];
+        const nombre = Array.isArray(rawName) ? rawName[0] : (rawName || 'Colaborador');
+        const rol = u.nivel >= 3 ? 'Super Admin' : u.nivel >= 2 ? 'Administrador' : 'Trabajador';
+        const lower = nombre.toLowerCase();
+        let foto = u['AvatarURL'] || '';
+        if (!foto) {
+          for (const [key, path] of Object.entries(defaultPhotos)) {
+            if (lower.includes(key)) { foto = path; break; }
+          }
+        }
+        return {
+          id: String(u.id),
+          nombre,
+          correo: u['Correo'] || '',
+          nivel: u.nivel,
+          rol,
+          foto_url: foto,
+        };
+      });
+      return res.json({ personal });
+    }
+  }
+
+  // ── Gestión de asistencias (EXCLUSIVO Super Administrador, nivel >= 3) ──────
+  if (r === 'asistencias_admin') {
+    if (p.nivel < 3) {
+      return res.status(403).json({ error: 'Solo el Super Administrador puede registrar, editar o eliminar asistencias.' });
+    }
+
+    const normalizeHora = (horaVal) => {
+      if (!horaVal) return new Date().toTimeString().split(' ')[0];
+      const match = String(horaVal).match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(a\.?\s*m\.?|p\.?\s*m\.?|am|pm)?/i);
+      if (!match) return String(horaVal).trim();
+      let [, h, m, s, meridian] = match;
+      let hh = parseInt(h, 10);
+      if (meridian) {
+        const isPM = /p/i.test(meridian);
+        if (isPM && hh < 12) hh += 12;
+        if (!isPM && hh === 12) hh = 0;
+      }
+      return `${String(hh).padStart(2, '0')}:${m}:${s || '00'}`;
+    };
+
+    if (method === 'POST') {
+      const { usuario_id, empleado_id, usuario_nombre, empleado_nombre, tipo, fecha, hora, overwrite } = req.body;
+      const uid = usuario_id || empleado_id;
+      if (!uid) return res.status(400).json({ error: 'usuario_id requerido.' });
+      const tipoVal = tipo === 'salida' ? 'salida' : 'entrada';
+      const fechaVal = fecha || new Date().toISOString().split('T')[0];
+      const horaFinal = normalizeHora(hora);
+
+      const row = {
+        usuario_id: Number(uid),
+        usuario_nombre: (usuario_nombre || empleado_nombre || 'Colaborador').trim(),
+        tipo: tipoVal,
+        fecha: fechaVal,
+        hora: horaFinal,
+        dispositivo: 'panel-superadmin',
+      };
+
+      const query = overwrite
+        ? supabase.from('asistencias').upsert([row], { onConflict: 'usuario_id,fecha,tipo' }).select().maybeSingle()
+        : supabase.from('asistencias').insert([row]).select().maybeSingle();
+
+      const { data, error } = await query;
+      if (error) {
+        if (error.code === '23505') {
+          return res.status(409).json({ error: `Ya existe un registro de ${tipoVal} para este usuario en la fecha ${fechaVal}.` });
+        }
+        return res.status(500).json({ error: error.message });
+      }
+      return res.status(201).json({
+        asistencia: {
+          ...data,
+          empleado_id: String(data.usuario_id),
+          usuario_id: String(data.usuario_id),
+          empleado_nombre: data.usuario_nombre,
+        },
+      });
+    }
+
+    if (method === 'PUT' && id) {
+      const { hora, fecha, tipo, usuario_nombre } = req.body;
+      const updateData = { dispositivo: 'panel-superadmin' };
+      if (hora !== undefined) updateData.hora = normalizeHora(hora);
+      if (fecha) updateData.fecha = fecha;
+      if (tipo && ['entrada', 'salida'].includes(tipo)) updateData.tipo = tipo;
+      if (usuario_nombre?.trim()) updateData.usuario_nombre = usuario_nombre.trim();
+
+      const { data, error } = await supabase
+        .from('asistencias')
+        .update(updateData)
+        .eq('id', id)
+        .select()
+        .maybeSingle();
+
+      if (error) {
+        if (error.code === '23505') {
+          return res.status(409).json({ error: 'Ya existe otro registro de ese tipo en la misma fecha para este usuario.' });
+        }
+        return res.status(500).json({ error: error.message });
+      }
+      if (!data) return res.status(404).json({ error: 'Registro de asistencia no encontrado.' });
+      return res.json({
+        asistencia: {
+          ...data,
+          empleado_id: String(data.usuario_id),
+          usuario_id: String(data.usuario_id),
+          empleado_nombre: data.usuario_nombre,
+        },
+      });
+    }
+
+    if (method === 'DELETE' && id) {
+      const { error } = await supabase.from('asistencias').delete().eq('id', id);
+      if (error) return res.status(500).json({ error: error.message });
+      return res.json({ message: 'Registro de asistencia eliminado.' });
+    }
+  }
 
   // ── Clientes ──────────────────────────────────────────────────────────────
   if (r === 'clientes') {
@@ -1087,7 +1331,284 @@ app.all('/api/catalogo', async (req, res) => {
     }
   }
 
+  // ── Reportes de Puesta a Tierra ──────────────────────────────────────────
+  if (r === 'reportes_puesta_tierra') {
+    if (p.nivel < 1) return res.status(403).json({ error: 'Sin permiso.' });
+
+    if (method === 'GET') {
+      const { data, error } = await supabase
+        .from('reportes_puesta_tierra')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) return res.status(500).json({ error: 'Error al obtener reportes de puesta a tierra.' });
+      return res.json({ reportes: data || [] });
+    }
+
+    if (method === 'POST') {
+      if (p.nivel < 2) return res.status(403).json({ error: 'Se requiere admin.' });
+      const fields = req.body;
+      const { data, error } = await supabase.from('reportes_puesta_tierra')
+        .insert([{
+          usuario_id: p.sub,
+          lugar_fecha: fields.lugar_fecha || null,
+          empresa_cliente: fields.empresa_cliente || null,
+          ubicacion_sitio: fields.ubicacion_sitio || null,
+          fecha_medicion: fields.fecha_medicion || null,
+          hora_ejecucion: fields.hora_ejecucion || null,
+          tecnico_responsable: fields.tecnico_responsable || null,
+          tipo_sistema: fields.tipo_sistema || null,
+          uso_sistema: fields.uso_sistema || null,
+          estado_clima: fields.estado_clima || null,
+          humedad_suelo: fields.humedad_suelo || null,
+          tipo_terreno: fields.tipo_terreno || null,
+          instrumento_marca_modelo: fields.instrumento_marca_modelo || null,
+          instrumento_serie: fields.instrumento_serie || null,
+          instrumento_calibracion: fields.instrumento_calibracion || null,
+          instrumento_metodo: fields.instrumento_metodo || null,
+          distancia_z: fields.distancia_z || null,
+          dist_52_y: fields.dist_52_y || null,
+          res_52: fields.res_52 || null,
+          dist_62_y: fields.dist_62_y || null,
+          res_62: fields.res_62 || null,
+          dist_72_y: fields.dist_72_y || null,
+          res_72: fields.res_72 || null,
+          resistencia_final_registrada: fields.resistencia_final_registrada || null,
+          variacion_terreno: fields.variacion_terreno || null,
+          terreno_estado: fields.terreno_estado || null,
+          limite_solicitado: fields.limite_solicitado || null,
+          conformidad_final: fields.conformidad_final || null,
+          observaciones: fields.observaciones || null,
+          nombre_firma_tecnico: fields.nombre_firma_tecnico || 'ING. JUAN ERASMO CUAYA GRANADOS',
+          nombre_firma_aprobador: fields.nombre_firma_aprobador || 'Representante de la Empresa / Cliente'
+        }])
+        .select().single();
+      if (error) return res.status(500).json({ error: 'Error al crear reporte de puesta a tierra.' });
+      return res.status(201).json({ reporte: data });
+    }
+
+    if (method === 'PUT' && id) {
+      if (p.nivel < 2) return res.status(403).json({ error: 'Se requiere admin.' });
+      const fields = req.body;
+      const update = { updated_at: new Date().toISOString() };
+      [
+        'lugar_fecha', 'empresa_cliente', 'ubicacion_sitio', 'fecha_medicion', 'hora_ejecucion',
+        'tecnico_responsable', 'tipo_sistema', 'uso_sistema', 'estado_clima', 'humedad_suelo',
+        'tipo_terreno', 'instrumento_marca_modelo', 'instrumento_serie', 'instrumento_calibracion',
+        'instrumento_metodo', 'distancia_z', 'dist_52_y', 'res_52', 'dist_62_y', 'res_62',
+        'dist_72_y', 'res_72', 'resistencia_final_registrada', 'variacion_terreno', 'terreno_estado',
+        'limite_solicitado', 'conformidad_final', 'observaciones', 'nombre_firma_tecnico', 'nombre_firma_aprobador'
+      ].forEach(k => { if (fields[k] !== undefined) update[k] = fields[k]; });
+
+      const { data, error } = await supabase.from('reportes_puesta_tierra')
+        .update(update).eq('id', id).select().single();
+      if (error) return res.status(500).json({ error: 'Error al actualizar reporte de puesta a tierra.' });
+      return res.json({ reporte: data });
+    }
+
+    if (method === 'DELETE' && id) {
+      if (p.nivel < 2) return res.status(403).json({ error: 'Se requiere admin.' });
+      const { error } = await supabase.from('reportes_puesta_tierra').delete().eq('id', id);
+      if (error) return res.status(500).json({ error: 'Error al eliminar reporte de puesta a tierra.' });
+      return res.json({ message: 'Reporte de puesta a tierra eliminado.' });
+    }
+  }
+
   return res.status(400).json({ error: 'Recurso no válido.' });
+});
+
+// ── /api/inventario (Sistema de Inventario & Trazabilidad Supabase) ───────────
+app.all('/api/inventario', async (req, res) => {
+  const payload = verifyToken(req);
+  if (!payload) return res.status(401).json({ error: 'Token inválido o expirado.' });
+
+  const { sub: userId, nivel } = payload;
+  const resource = req.query.r || 'all';
+  const id       = req.query.id;
+
+  // ── GET /api/inventario ──────────────────────────────────────────────────
+  if (req.method === 'GET') {
+    if (nivel < 1) return res.status(403).json({ error: 'Sin permiso.' });
+
+    try {
+      if (resource === 'all') {
+        const [resArt, resUb, resMov, resCat] = await Promise.all([
+          supabase.from('articulos').select('*').order('created_at', { ascending: false }),
+          supabase.from('ubicaciones').select('*').order('nombre', { ascending: true }),
+          supabase.from('movimientos_inventario').select('*').order('fecha_movimiento', { ascending: false }),
+          supabase.from('categorias_inventario').select('*').order('nombre', { ascending: true }),
+        ]);
+
+        return res.json({
+          articulos: resArt.data || [],
+          ubicaciones: resUb.data || [],
+          movimientos: resMov.data || [],
+          categorias: (resCat.data || []).map(c => c.nombre),
+        });
+      }
+
+      if (resource === 'articulos') {
+        const { data, error } = await supabase.from('articulos').select('*').order('created_at', { ascending: false });
+        if (error) return res.status(500).json({ error: error.message });
+        return res.json({ articulos: data || [] });
+      }
+
+      if (resource === 'ubicaciones') {
+        const { data, error } = await supabase.from('ubicaciones').select('*').order('nombre', { ascending: true });
+        if (error) return res.status(500).json({ error: error.message });
+        return res.json({ ubicaciones: data || [] });
+      }
+
+      if (resource === 'movimientos') {
+        const { data, error } = await supabase.from('movimientos_inventario').select('*').order('fecha_movimiento', { ascending: false });
+        if (error) return res.status(500).json({ error: error.message });
+        return res.json({ movimientos: data || [] });
+      }
+
+      if (resource === 'categorias') {
+        const { data, error } = await supabase.from('categorias_inventario').select('*').order('nombre', { ascending: true });
+        if (error) return res.status(500).json({ error: error.message });
+        return res.json({ categorias: (data || []).map(c => c.nombre) });
+      }
+
+      return res.status(400).json({ error: 'Recurso de inventario no válido.' });
+    } catch (err) {
+      return res.status(500).json({ error: err.message || 'Error al obtener inventario.' });
+    }
+  }
+
+  // ── POST /api/inventario ─────────────────────────────────────────────────
+  if (req.method === 'POST') {
+    if (nivel < 1) return res.status(403).json({ error: 'Sin permiso de escritura.' });
+
+    if (resource === 'articulo') {
+      const { codigo, nombre, categoria, descripcion, numSerie, estado, ultimaUbicacionId, ultimoResponsable } = req.body;
+      if (!codigo?.trim() || !nombre?.trim()) {
+        return res.status(400).json({ error: 'El código y nombre son obligatorios.' });
+      }
+
+      const { data, error } = await supabase.from('articulos').insert([{
+        codigo: codigo.trim(),
+        nombre: nombre.trim(),
+        categoria: categoria || 'Equipos de Medición',
+        descripcion: descripcion?.trim() || null,
+        num_serie: numSerie?.trim() || null,
+        estado: estado || 'DISPONIBLE',
+        ultima_ubicacion_id: ultimaUbicacionId || null,
+        ultimo_responsable: ultimoResponsable?.trim() || 'Almacén Central',
+        ultimo_uso_fecha: new Date().toISOString()
+      }]).select().single();
+
+      if (error) return res.status(500).json({ error: error.message });
+      return res.status(201).json({ articulo: data });
+    }
+
+    if (resource === 'movimiento') {
+      const { articuloId, tipoMovimiento, origenId, destinoId, responsable, observaciones } = req.body;
+      if (!articuloId || !destinoId || !responsable?.trim()) {
+        return res.status(400).json({ error: 'Artículo, Destino y Responsable son obligatorios.' });
+      }
+
+      const { data, error } = await supabase.from('movimientos_inventario').insert([{
+        articulo_id: articuloId,
+        tipo_movimiento: tipoMovimiento || 'SALIDA',
+        origen_id: origenId || null,
+        destino_id: destinoId,
+        responsable: responsable.trim(),
+        fecha_movimiento: new Date().toISOString(),
+        observaciones: observaciones?.trim() || null
+      }]).select().single();
+
+      if (error) return res.status(500).json({ error: error.message });
+      return res.status(201).json({ movimiento: data });
+    }
+
+    if (resource === 'ubicacion') {
+      const { nombre, tipo, direccion, responsable } = req.body;
+      if (!nombre?.trim()) return res.status(400).json({ error: 'El nombre es obligatorio.' });
+
+      const { data, error } = await supabase.from('ubicaciones').insert([{
+        nombre: nombre.trim(),
+        tipo: tipo || 'SITIO',
+        direccion: direccion?.trim() || null,
+        responsable: responsable?.trim() || null
+      }]).select().single();
+
+      if (error) return res.status(500).json({ error: error.message });
+      return res.status(201).json({ ubicacion: data });
+    }
+
+    if (resource === 'categoria') {
+      const { nombre } = req.body;
+      if (!nombre?.trim()) return res.status(400).json({ error: 'El nombre es obligatorio.' });
+
+      const { data, error } = await supabase.from('categorias_inventario').insert([{
+        nombre: nombre.trim()
+      }]).select().single();
+
+      if (error) return res.status(500).json({ error: error.message });
+      return res.status(201).json({ categoria: data });
+    }
+  }
+
+  // ── PUT /api/inventario ──────────────────────────────────────────────────
+  if (req.method === 'PUT' && id) {
+    if (nivel < 1) return res.status(403).json({ error: 'Sin permiso.' });
+
+    if (resource === 'articulo') {
+      const fields = req.body;
+      const updateData = {};
+      if (fields.codigo) updateData.codigo = fields.codigo.trim();
+      if (fields.nombre) updateData.nombre = fields.nombre.trim();
+      if (fields.categoria) updateData.categoria = fields.categoria;
+      if (fields.descripcion !== undefined) updateData.descripcion = fields.descripcion?.trim() || null;
+      if (fields.numSerie !== undefined) updateData.num_serie = fields.numSerie?.trim() || null;
+      if (fields.estado) updateData.estado = fields.estado;
+      if (fields.ultimaUbicacionId !== undefined) updateData.ultima_ubicacion_id = fields.ultimaUbicacionId;
+      if (fields.ultimoResponsable !== undefined) updateData.ultimo_responsable = fields.ultimoResponsable?.trim() || null;
+
+      const { data, error } = await supabase.from('articulos').update(updateData).eq('id', id).select().single();
+      if (error) return res.status(500).json({ error: error.message });
+      return res.json({ articulo: data });
+    }
+
+    if (resource === 'ubicacion') {
+      const { nombre, tipo, direccion, responsable } = req.body;
+      const { data, error } = await supabase.from('ubicaciones').update({
+        nombre: nombre?.trim(),
+        tipo: tipo || 'SITIO',
+        direccion: direccion?.trim() || null,
+        responsable: responsable?.trim() || null
+      }).eq('id', id).select().single();
+
+      if (error) return res.status(500).json({ error: error.message });
+      return res.json({ ubicacion: data });
+    }
+  }
+
+  // ── DELETE /api/inventario ───────────────────────────────────────────────
+  if (req.method === 'DELETE' && id) {
+    if (nivel < 2) return res.status(403).json({ error: 'Se requiere admin para eliminar.' });
+
+    if (resource === 'articulo') {
+      const { error } = await supabase.from('articulos').delete().eq('id', id);
+      if (error) return res.status(500).json({ error: error.message });
+      return res.json({ message: 'Equipo eliminado.' });
+    }
+
+    if (resource === 'ubicacion') {
+      const { error } = await supabase.from('ubicaciones').delete().eq('id', id);
+      if (error) return res.status(500).json({ error: error.message });
+      return res.json({ message: 'Ubicación eliminada.' });
+    }
+
+    if (resource === 'categoria') {
+      const { error } = await supabase.from('categorias_inventario').delete().eq('id', id);
+      if (error) return res.status(500).json({ error: error.message });
+      return res.json({ message: 'Categoría eliminada.' });
+    }
+  }
+
+  return res.status(405).json({ error: 'Método no permitido.' });
 });
 
 // ── GET/POST /api/clientes ────────────────────────────────────────────────────
@@ -1614,6 +2135,10 @@ app.get('/api/encuesta/estadisticas', async (_req, res) => {
 
   return res.json({ total_codigos, total_completados, stats_por_pregunta });
 });
+
+// ── Inventario & Trazabilidad API ─────────────────────────────────────────────
+const inventarioHandler = require('../api/inventario');
+app.all('/api/inventario', (req, res) => inventarioHandler(req, res));
 
 // ── Health check ──────────────────────────────────────────────────────────────
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));

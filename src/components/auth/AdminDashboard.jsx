@@ -6,7 +6,7 @@ import {
   MessageSquare, CheckCheck, ListChecks, Home, ChevronLeft, Hammer, GanttChartSquare,
   KeyRound, Lock, CheckCircle, AlertCircle, EyeOff,
   RotateCcw, AlertTriangle, Clock, UserX, ShieldCheck, Star, Megaphone,
-  Activity, Zap, Boxes, FolderDown,
+  Activity, Zap, Boxes, FolderDown, CalendarCheck,
 } from 'lucide-react';
 import { companiesData } from '../../data/companies';
 import { fmtDate, uid } from '../../utils/formatters';
@@ -24,6 +24,7 @@ import DictaminacionSection from '../admin/DictaminacionSection';
 import PruebaAislamientoSection from '../admin/PruebaAislamientoSection';
 import InventarioSection from '../admin/InventarioSection';
 import FormatosSection from '../admin/FormatosSection';
+import AsistenciasSection from '../admin/AsistenciasSection';
 
 /* ─── Status maps ─── */
 
@@ -1437,6 +1438,7 @@ const AdminDashboard = ({ currentUser, onGoToPortal, onLogout, onImpersonate }) 
     { id: 'mensajes',      label: 'Mensajes',            icon: <MessageSquare size={17} />,color: 'text-rose-400',   badge: badges.mensajes },
     { id: 'encuestas',     label: 'Encuestas',           icon: <Star size={17} />,              color: 'text-yellow-400'  },
     { id: 'anuncios',      label: 'Anuncios / Pop-ups',  icon: <Megaphone size={17} />,         color: 'text-indigo-400'  },
+    { id: 'asistencias',   label: 'Asistencias',         icon: <CalendarCheck size={17} />,     color: 'text-emerald-400' },
     ...(isAdmin ? [
       { id: 'formatos',    label: 'Formatos',            icon: <FolderDown size={17} />,        color: 'text-sky-400'     },
     ] : []),
@@ -1678,6 +1680,9 @@ const AdminDashboard = ({ currentUser, onGoToPortal, onLogout, onImpersonate }) 
           )}
           {activeTab === 'anuncios' && (
             <AnunciosSection currentUser={currentUser} />
+          )}
+          {activeTab === 'asistencias' && (
+            <AsistenciasSection currentUser={currentUser} />
           )}
           {activeTab === 'formatos' && isAdmin && (
             <FormatosSection currentUser={currentUser} />
