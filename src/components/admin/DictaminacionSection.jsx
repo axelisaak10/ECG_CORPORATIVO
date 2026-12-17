@@ -1,12 +1,15 @@
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import {
   ClipboardList, Plus, Trash2, Eye, X, FileDown, Upload,
   Image as ImageIcon, ChevronDown, ChevronUp, Save, FileText,
-  AlertCircle, CheckCircle, Camera, Award
+  AlertCircle, CheckCircle, Camera, Award, Bookmark
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { generateDictamenWord } from '../../utils/dictamenWordGenerator';
+import { saveDraft, getDraft, clearDraft, formatDraftTime } from '../../utils/draftStorage';
+
+const DRAFT_KEY = 'dictaminacion';
 
 /* ─── helpers ─────────────────────────────────────────────────────────────── */
 const uid = () => Math.random().toString(36).slice(2);
@@ -58,8 +61,8 @@ const EMPTY_DICTAMEN = {
 
 const STATUS_MAP = {
   en_proceso: { label: 'En proceso', cls: 'bg-blue-100 text-blue-700' },
-  completado:  { label: 'Completado', cls: 'bg-green-100 text-green-700' },
-  rechazado:   { label: 'Rechazado',  cls: 'bg-red-100 text-red-700' },
+  aprobado:   { label: 'Aprobado',   cls: 'bg-green-100 text-green-700' },
+  rechazado:  { label: 'Rechazado',  cls: 'bg-red-100 text-red-700' },
 };
 
 /* ─── ImageSlot ────────────────────────────────────────────────────────────── */
@@ -115,7 +118,7 @@ const ImageSlot = ({ value, onChange, label }) => {
 /* ─── FieldRow ─────────────────────────────────────────────────────────────── */
 const FieldRow = ({ label, children, className = '' }) => (
   <div className={`flex flex-col gap-1 ${className}`}>
-    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{label}</label>
+    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{label}</label>
     {children}
   </div>
 );
@@ -125,7 +128,7 @@ const Input = ({ value, onChange, placeholder, className = '' }) => (
     value={value}
     onChange={e => onChange(e.target.value)}
     placeholder={placeholder}
-    className={`w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-800 text-sm font-medium focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100 placeholder-slate-300 ${className}`}
+    className={`w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-900 text-sm font-semibold select-text focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100 placeholder-slate-400 ${className}`}
   />
 );
 
@@ -135,7 +138,7 @@ const Textarea = ({ value, onChange, placeholder, rows = 2 }) => (
     onChange={e => onChange(e.target.value)}
     placeholder={placeholder}
     rows={rows}
-    className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-800 text-sm font-medium focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100 placeholder-slate-300 resize-none"
+    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-900 text-sm font-semibold select-text focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-100 placeholder-slate-400 resize-y"
   />
 );
 
@@ -423,13 +426,70 @@ const generateDictamenPDF = async (dictamen) => {
 };
 
 /* ─── DictamenFormModal ─────────────────────────────────────────────────────── */
-const DictamenFormModal = ({ initial, onSave, onClose }) => {
+const DictamenFormModal = ({ initial, onSave, onClose, loadDraftDirectly = false }) => {
   const [d, setD] = useState(initial || { ...EMPTY_DICTAMEN });
+  const [draftSavedAt, setDraftSavedAt] = useState(null);
+  const [showDraftBanner, setShowDraftBanner] = useState(false);
+
   const set = (k, v) => setD(prev => ({ ...prev, [k]: v }));
   const setFoto = (i, v) => setD(prev => { const f = [...(prev.fotos || Array(6).fill(''))]; f[i] = v; return { ...prev, fotos: f }; });
   const setAcred = (i, v) => setD(prev => { const a = [...(prev.acreditaciones || Array(6).fill(''))]; a[i] = v; return { ...prev, acreditaciones: a }; });
 
   const [tab, setTab] = useState('datos'); // 'datos' | 'fotos' | 'acreds'
+
+  // Check draft on load
+  useEffect(() => {
+    if (!initial) {
+      const existing = getDraft(DRAFT_KEY);
+      if (existing && existing.data) {
+        setDraftSavedAt(existing.savedAt);
+        if (loadDraftDirectly) {
+          setD(existing.data);
+          setShowDraftBanner(false);
+        } else {
+          setShowDraftBanner(true);
+        }
+      }
+    }
+  }, [initial, loadDraftDirectly]);
+
+  // Real-time auto-save
+  useEffect(() => {
+    if (!initial) {
+      const timer = setTimeout(() => {
+        saveDraft(DRAFT_KEY, d);
+        setDraftSavedAt(new Date().toISOString());
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [d, initial]);
+
+  const handleLoadDraft = () => {
+    const existing = getDraft(DRAFT_KEY);
+    if (existing && existing.data) {
+      setD(existing.data);
+      setShowDraftBanner(false);
+    }
+  };
+
+  const handleDiscardDraft = () => {
+    clearDraft(DRAFT_KEY);
+    setShowDraftBanner(false);
+    setDraftSavedAt(null);
+  };
+
+  const handleManualSaveDraft = () => {
+    saveDraft(DRAFT_KEY, d);
+    const now = new Date().toISOString();
+    setDraftSavedAt(now);
+    alert(`Borrador guardado temporalmente (${formatDraftTime(now)}). Podrás retomarlo en cualquier momento.`);
+  };
+
+  const handleFinalSave = () => {
+    onSave(d);
+    if (!initial) clearDraft(DRAFT_KEY);
+    onClose();
+  };
 
   const TABS = [
     { id: 'datos', label: '📋 Datos Generales' },
@@ -440,19 +500,53 @@ const DictamenFormModal = ({ initial, onSave, onClose }) => {
   return (
     <div className="fixed inset-0 z-[500] flex items-center justify-center p-3">
       <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-white rounded-2xl shadow-2xl border border-slate-100 w-full max-w-3xl z-10 flex flex-col max-h-[92vh]">
+      <div className="relative bg-white rounded-2xl shadow-2xl border border-slate-100 w-full max-w-3xl z-10 flex flex-col max-h-[92vh] overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 flex-shrink-0">
           <div>
             <h3 className="font-black text-slate-800 text-lg">
               {initial?.id ? 'Editar Dictamen' : 'Nuevo Dictamen'}
             </h3>
-            <p className="text-slate-400 text-xs mt-0.5">Carta Dictamen de Instalaciones Eléctricas</p>
+            <div className="flex items-center gap-2 mt-0.5">
+              <p className="text-slate-400 text-xs">Carta Dictamen de Instalaciones Eléctricas</p>
+              {!initial && draftSavedAt && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-50 text-green-700 border border-green-200">
+                  <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></span>
+                  Auto-guardado {formatDraftTime(draftSavedAt)}
+                </span>
+              )}
+            </div>
           </div>
           <button onClick={onClose} className="p-2 rounded-lg hover:bg-slate-100 transition-colors">
             <X size={18} className="text-slate-500" />
           </button>
         </div>
+
+        {/* Pending Draft Notice Banner */}
+        {!initial && showDraftBanner && (
+          <div className="px-6 py-2.5 bg-amber-50 border-b border-amber-200 text-amber-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs font-semibold">
+            <div className="flex items-center gap-2">
+              <Bookmark size={16} className="text-amber-600 flex-shrink-0" />
+              <span>Tienes un borrador guardado ({formatDraftTime(draftSavedAt)}). ¿Deseas retomarlo?</span>
+            </div>
+            <div className="flex items-center gap-2 whitespace-nowrap">
+              <button
+                type="button"
+                onClick={handleLoadDraft}
+                className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold shadow-sm transition-all"
+              >
+                Retomar Borrador
+              </button>
+              <button
+                type="button"
+                onClick={handleDiscardDraft}
+                className="px-3 py-1 bg-white border border-amber-300 text-amber-800 rounded-lg hover:bg-amber-100 font-bold transition-all"
+              >
+                Descartar
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Tabs */}
         <div className="flex border-b border-slate-100 px-6 flex-shrink-0">
@@ -628,17 +722,30 @@ const DictamenFormModal = ({ initial, onSave, onClose }) => {
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-slate-100 flex gap-3 justify-end flex-shrink-0 bg-slate-50 rounded-b-2xl">
-          <button onClick={onClose} className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm font-bold hover:bg-slate-100 transition-colors">
-            Cancelar
-          </button>
-          <button
-            onClick={() => { onSave(d); onClose(); }}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-sm font-bold transition-all shadow-sm"
-          >
-            <Save size={15} />
-            Guardar Dictamen
-          </button>
+        <div className="px-6 py-4 border-t border-slate-100 flex gap-3 justify-between items-center flex-shrink-0 bg-slate-50 rounded-b-2xl">
+          <div>
+            {!initial && (
+              <button
+                type="button"
+                onClick={handleManualSaveDraft}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold transition-all"
+              >
+                <Save size={14} className="text-amber-700" /> Guardar Borrador
+              </button>
+            )}
+          </div>
+          <div className="flex gap-3">
+            <button onClick={onClose} className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm font-bold hover:bg-slate-100 transition-colors">
+              Cancelar
+            </button>
+            <button
+              onClick={handleFinalSave}
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-sm font-bold transition-all shadow-sm"
+            >
+              <Save size={15} />
+              Guardar Dictamen
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -650,11 +757,25 @@ const DictaminacionSection = ({ readOnly = false }) => {
   const [items, setItems] = useState(() => {
     try { return JSON.parse(localStorage.getItem('ecg_dictamenes_v2') || '[]'); } catch { return []; }
   });
-  const [showForm, setShowForm]     = useState(false);
-  const [editItem, setEditItem]     = useState(null);
-  const [viewItem, setViewItem]     = useState(null);
-  const [confirmDel, setConfirmDel] = useState(null);
-  const [generating, setGenerating] = useState(null);
+  const [showForm, setShowForm]             = useState(false);
+  const [loadDraftDirectly, setLoadDraftDirectly] = useState(false);
+  const [editItem, setEditItem]             = useState(null);
+  const [viewItem, setViewItem]             = useState(null);
+  const [confirmDel, setConfirmDel]         = useState(null);
+  const [generating, setGenerating]         = useState(null);
+
+  const [hasPendingDraft, setHasPendingDraft] = useState(false);
+  const [draftSavedAt, setDraftSavedAt]       = useState(null);
+
+  useEffect(() => {
+    const existing = getDraft(DRAFT_KEY);
+    if (existing && existing.data) {
+      setHasPendingDraft(true);
+      setDraftSavedAt(existing.savedAt);
+    } else {
+      setHasPendingDraft(false);
+    }
+  }, [showForm]);
 
   const persist = (updated) => {
     localStorage.setItem('ecg_dictamenes_v2', JSON.stringify(updated));
@@ -703,6 +824,7 @@ const DictaminacionSection = ({ readOnly = false }) => {
           initial={null}
           onSave={save}
           onClose={() => setShowForm(false)}
+          loadDraftDirectly={loadDraftDirectly}
         />
       )}
       {editItem && (
@@ -722,12 +844,23 @@ const DictaminacionSection = ({ readOnly = false }) => {
           </p>
         </div>
         {!readOnly && (
-          <button
-            onClick={() => setShowForm(true)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold rounded-xl shadow-sm text-sm transition-all"
-          >
-            <Plus size={16} /> Nuevo Dictamen
-          </button>
+          <div className="flex items-center gap-3">
+            {hasPendingDraft && (
+              <button
+                onClick={() => { setLoadDraftDirectly(true); setShowForm(true); }}
+                className="flex items-center gap-2 px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl shadow-sm text-sm transition-all"
+                title={`Retomar borrador (${formatDraftTime(draftSavedAt)})`}
+              >
+                <Bookmark size={16} /> Retomar Borrador
+              </button>
+            )}
+            <button
+              onClick={() => { setLoadDraftDirectly(false); setShowForm(true); }}
+              className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold rounded-xl shadow-sm text-sm transition-all"
+            >
+              <Plus size={16} /> Nuevo Dictamen
+            </button>
+          </div>
         )}
       </div>
 

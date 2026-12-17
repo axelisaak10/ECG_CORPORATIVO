@@ -742,3 +742,43 @@ export async function apiGetAsistenciasHoy() {
     return [];
   }
 }
+
+// ── Inventario & Trazabilidad ──────────────────────────────────────────────
+export async function apiGetInventario(resource = 'all') {
+  const res = await fetch(`${BASE_URL}/api/inventario?r=${resource}`, { headers: authHeaders(false) });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Error al obtener datos de inventario.');
+  return data;
+}
+
+export async function apiCreateInventarioItem(resource, itemData) {
+  const res = await fetch(`${BASE_URL}/api/inventario?r=${resource}`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify(itemData),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Error al guardar en inventario.');
+  return data;
+}
+
+export async function apiUpdateInventarioItem(resource, id, itemData) {
+  const res = await fetch(`${BASE_URL}/api/inventario?r=${resource}&id=${id}`, {
+    method: 'PUT',
+    headers: authHeaders(),
+    body: JSON.stringify(itemData),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Error al actualizar en inventario.');
+  return data;
+}
+
+export async function apiDeleteInventarioItem(resource, id) {
+  const res = await fetch(`${BASE_URL}/api/inventario?r=${resource}&id=${id}`, {
+    method: 'DELETE',
+    headers: authHeaders(false),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Error al eliminar registro de inventario.');
+  return data;
+}

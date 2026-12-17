@@ -6,7 +6,7 @@ import {
   MessageSquare, CheckCheck, ListChecks, Home, ChevronLeft, Hammer, GanttChartSquare,
   KeyRound, Lock, CheckCircle, AlertCircle, EyeOff,
   RotateCcw, AlertTriangle, Clock, UserX, ShieldCheck, Star, Megaphone,
-  Activity, Zap,
+  Activity, Zap, Boxes, FolderDown,
 } from 'lucide-react';
 import { companiesData } from '../../data/companies';
 import { fmtDate, uid } from '../../utils/formatters';
@@ -22,6 +22,8 @@ import TutorialesSection from '../admin/TutorialesSection';
 import ReportesPuestaTierraSection from '../admin/ReportesPuestaTierraSection';
 import DictaminacionSection from '../admin/DictaminacionSection';
 import PruebaAislamientoSection from '../admin/PruebaAislamientoSection';
+import InventarioSection from '../admin/InventarioSection';
+import FormatosSection from '../admin/FormatosSection';
 
 /* ─── Status maps ─── */
 
@@ -964,13 +966,18 @@ const GestionUsuariosSection = ({ currentUser, onImpersonate }) => {
   const handleImpersonate = async (user) => {
     setImpersonating(user.id);
     try {
+      const token = currentUser?.sessionToken || JSON.parse(sessionStorage.getItem('ecg_session') || '{}')?.sessionToken;
+      const headers = authHeaders();
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
       const res = await fetch('/api/auth/impersonate?action=impersonate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ adminToken: currentUser.sessionToken, targetUserId: user.id }),
+        headers,
+        body: JSON.stringify({ adminToken: token, targetUserId: user.id }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      if (!res.ok) throw new Error(data.error || 'Error al iniciar sesión como usuario.');
       onImpersonate(data.user);
     } catch (err) {
       alert(err.message || 'Error al iniciar sesión como usuario.');
@@ -1389,6 +1396,12 @@ const AdminDashboard = ({ currentUser, onGoToPortal, onLogout, onImpersonate }) 
   const isAdmin      = nivel >= 2;
   const isTrabajador = nivel >= 1;
 
+  // Evitar quedar en pestañas restringidas al cambiar de cuenta
+  useEffect(() => {
+    if (activeTab === 'formatos' && !isAdmin) setActiveTab('resumen');
+    if ((activeTab === 'usuarios' || activeTab === 'recuperacion') && !isSuperAdmin) setActiveTab('resumen');
+  }, [activeTab, isAdmin, isSuperAdmin]);
+
   // Etiqueta y color del rol en sidebar
   const rolLabel = isSuperAdmin ? 'Superadmin' : isAdmin ? 'Admin' : 'Trabajador';
   const rolColor = isSuperAdmin ? 'text-purple-400' : isAdmin ? 'text-blue-400' : 'text-green-400';
@@ -1416,6 +1429,7 @@ const AdminDashboard = ({ currentUser, onGoToPortal, onLogout, onImpersonate }) 
   const navItems = [
     { id: 'resumen',       label: 'Resumen',             icon: <BarChart3 size={17} />,    color: 'text-sky-400'    },
     { id: 'cotizaciones',  label: 'Cotizaciones',        icon: <FileText size={17} />,     color: 'text-emerald-400'},
+    { id: 'inventario',    label: 'Inventario',          icon: <Boxes size={17} />,        color: 'text-emerald-400'},
     { id: 'dictaminacion', label: 'Dictaminación',       icon: <ClipboardList size={17} />,color: 'text-amber-400'  },
     { id: 'trabajos',      label: 'Trabajos',            icon: <Hammer size={17} />,            color: 'text-orange-400'  },
     { id: 'gantt',         label: 'Gantt',               icon: <GanttChartSquare size={17} />, color: 'text-teal-400'    },
@@ -1423,6 +1437,9 @@ const AdminDashboard = ({ currentUser, onGoToPortal, onLogout, onImpersonate }) 
     { id: 'mensajes',      label: 'Mensajes',            icon: <MessageSquare size={17} />,color: 'text-rose-400',   badge: badges.mensajes },
     { id: 'encuestas',     label: 'Encuestas',           icon: <Star size={17} />,              color: 'text-yellow-400'  },
     { id: 'anuncios',      label: 'Anuncios / Pop-ups',  icon: <Megaphone size={17} />,         color: 'text-indigo-400'  },
+    ...(isAdmin ? [
+      { id: 'formatos',    label: 'Formatos',            icon: <FolderDown size={17} />,        color: 'text-sky-400'     },
+    ] : []),
     ...(isSuperAdmin ? [
       { id: 'usuarios', label: 'Gestión de Usuarios', icon: <UserCog size={17} />, color: 'text-purple-400' },
       { id: 'recuperacion', label: 'Recuperar Cuentas', icon: <RotateCcw size={17} />, color: 'text-amber-400' },
@@ -1644,6 +1661,9 @@ const AdminDashboard = ({ currentUser, onGoToPortal, onLogout, onImpersonate }) 
           {activeTab === 'trabajos' && (
             <TrabajosSection currentUser={currentUser} />
           )}
+          {activeTab === 'inventario' && (
+            <InventarioSection currentUser={currentUser} />
+          )}
           {activeTab === 'gantt' && (
             <GanttSection currentUser={currentUser} />
           )}
@@ -1658,6 +1678,9 @@ const AdminDashboard = ({ currentUser, onGoToPortal, onLogout, onImpersonate }) 
           )}
           {activeTab === 'anuncios' && (
             <AnunciosSection currentUser={currentUser} />
+          )}
+          {activeTab === 'formatos' && isAdmin && (
+            <FormatosSection currentUser={currentUser} />
           )}
           {activeTab === 'usuarios' && nivel >= 3 && (
             <GestionUsuariosSection currentUser={currentUser} onImpersonate={onImpersonate} />
