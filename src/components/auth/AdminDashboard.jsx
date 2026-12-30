@@ -1,12 +1,12 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Users, User, Building2, LayoutGrid, LogOut, Trash2, Shield,
-  ChevronRight, GraduationCap, Leaf, Cog, FileText,
+  ChevronRight, ChevronDown, GraduationCap, Leaf, Cog, FileText,
   ClipboardList, Plus, X, BarChart3, Eye, UserCog, Crown, Menu, LogIn,
   MessageSquare, CheckCheck, ListChecks, Home, ChevronLeft, Hammer, GanttChartSquare,
-  KeyRound, Lock, CheckCircle, AlertCircle, EyeOff,
+  KeyRound, Lock, CheckCircle, AlertCircle, EyeOff, Search,
   RotateCcw, AlertTriangle, Clock, UserX, ShieldCheck, Star, Megaphone,
-  Activity, Zap, Boxes, FolderDown, CalendarCheck,
+  Activity, Zap, Boxes, FolderDown, CalendarCheck, PanelLeftClose, PanelLeftOpen,
 } from 'lucide-react';
 import { companiesData } from '../../data/companies';
 import { fmtDate, uid } from '../../utils/formatters';
@@ -1390,7 +1390,39 @@ const AdminDashboard = ({ currentUser, onGoToPortal, onLogout, onImpersonate }) 
     localStorage.setItem('admin_active_tab', activeTab);
   }, [activeTab]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [badges, setBadges]         = useState({ mensajes: 0, tareas: 0 });
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try { return localStorage.getItem('admin_sidebar_collapsed') === '1'; } catch { return false; }
+  });
+  const [collapsedGroups, setCollapsedGroups] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('admin_sidebar_collapsed_groups') || '{}'); } catch { return {}; }
+  });
+  const [navSearch, setNavSearch] = useState('');
+  const [tooltip, setTooltip] = useState(null);
+  const searchInputRef = useRef(null);
+  const [badges, setBadges] = useState({ mensajes: 0, tareas: 0 });
+
+  useEffect(() => {
+    try { localStorage.setItem('admin_sidebar_collapsed', sidebarCollapsed ? '1' : '0'); } catch { /* ignorar */ }
+    if (!sidebarCollapsed) setTooltip(null);
+  }, [sidebarCollapsed]);
+
+  useEffect(() => {
+    try { localStorage.setItem('admin_sidebar_collapsed_groups', JSON.stringify(collapsedGroups)); } catch { /* ignorar */ }
+  }, [collapsedGroups]);
+
+  // Atajo de teclado Ctrl+B / Cmd+B para contraer o expandir la barra lateral
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+        const tag = e.target?.tagName?.toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
+        e.preventDefault();
+        setSidebarCollapsed(prev => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const nivel        = currentUser.nivel ?? 0;
   const isSuperAdmin = nivel >= 3;
@@ -1405,8 +1437,13 @@ const AdminDashboard = ({ currentUser, onGoToPortal, onLogout, onImpersonate }) 
 
   // Etiqueta y color del rol en sidebar
   const rolLabel = isSuperAdmin ? 'Superadmin' : isAdmin ? 'Admin' : 'Trabajador';
-  const rolColor = isSuperAdmin ? 'text-purple-400' : isAdmin ? 'text-blue-400' : 'text-green-400';
-  const avatarBg = isSuperAdmin ? 'bg-purple-600' : isAdmin ? 'bg-blue-600' : 'bg-green-600';
+  const rolColor = isSuperAdmin ? 'text-purple-400' : isAdmin ? 'text-blue-400' : 'text-emerald-400';
+  const rolBadgeBg = isSuperAdmin
+    ? 'bg-purple-500/15 border-purple-400/25 text-purple-300'
+    : isAdmin
+      ? 'bg-blue-500/15 border-blue-400/25 text-blue-300'
+      : 'bg-emerald-500/15 border-emerald-400/25 text-emerald-300';
+  const avatarBg = isSuperAdmin ? 'bg-purple-600' : isAdmin ? 'bg-blue-600' : 'bg-emerald-600';
   // Polling de badges cada 30 segundos
   useEffect(() => {
     const fetchBadges = async () => {
@@ -1478,9 +1515,56 @@ const AdminDashboard = ({ currentUser, onGoToPortal, onLogout, onImpersonate }) 
   const navItems = navGroups.flatMap(g => g.items.map(item => ({ ...item, groupTitle: g.title })));
   const activeNavItem = navItems.find(n => n.id === activeTab);
 
+  // Abrir automáticamente el grupo que contiene la pestaña activa
+  useEffect(() => {
+    if (activeNavItem?.groupTitle && collapsedGroups[activeNavItem.groupTitle]) {
+      setCollapsedGroups(prev => ({ ...prev, [activeNavItem.groupTitle]: false }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
+
+  // Filtro de búsqueda en vivo
+  const normalizedSearch = navSearch.trim().toLowerCase();
+  const filteredNavGroups = useMemo(() => {
+    if (!normalizedSearch) return navGroups;
+    return navGroups
+      .map(group => ({
+        ...group,
+        items: group.items.filter(item =>
+          item.label.toLowerCase().includes(normalizedSearch) ||
+          group.title.toLowerCase().includes(normalizedSearch)
+        ),
+      }))
+      .filter(group => group.items.length > 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [normalizedSearch, badges.mensajes, badges.tareas, isAdmin, isSuperAdmin]);
+
+  const toggleGroup = (title) => {
+    setCollapsedGroups(prev => ({ ...prev, [title]: !prev[title] }));
+  };
+
+  const showTooltip = (e, data) => {
+    if (!sidebarCollapsed) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    setTooltip({
+      top: rect.top + rect.height / 2,
+      left: rect.right + 12,
+      ...data,
+    });
+  };
+
+  const hideTooltip = () => setTooltip(null);
+
+  const handleExpandAndSearch = () => {
+    setSidebarCollapsed(false);
+    setTooltip(null);
+    setTimeout(() => searchInputRef.current?.focus(), 220);
+  };
+
   const handleNav = (id) => {
     setActiveTab(id);
     setSidebarOpen(false);
+    setTooltip(null);
     // Limpiar badge al entrar a la sección
     if (id === 'mensajes') setBadges(b => ({ ...b, mensajes: 0 }));
     if (id === 'tareas')   setBadges(b => ({ ...b, tareas:   0 }));
@@ -1488,114 +1572,338 @@ const AdminDashboard = ({ currentUser, onGoToPortal, onLogout, onImpersonate }) 
 
   return (
     <div className="min-h-screen bg-slate-50/80">
-      {/* Mobile overlay */}
-      {sidebarOpen && (
-        <div className="fixed inset-0 bg-black/60 z-40 md:hidden backdrop-blur-sm" onClick={() => setSidebarOpen(false)} />
-      )}
+      {/* Mobile overlay con fade suave */}
+      <div
+        onClick={() => setSidebarOpen(false)}
+        aria-hidden={!sidebarOpen}
+        className={`fixed inset-0 bg-slate-950/65 z-40 md:hidden backdrop-blur-sm transition-opacity duration-300 ${
+          sidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+      />
 
       {/* Sidebar */}
-      <aside className={`fixed left-0 top-0 bottom-0 w-64 bg-slate-950 flex flex-col z-50 shadow-2xl transition-transform duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0`}>
+      <aside
+        className={`fixed left-0 top-0 bottom-0 sidebar-ambient-bg border-r border-white/[0.06] flex flex-col z-50 shadow-[8px_0_32px_rgba(2,6,23,0.45)] transition-[width,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        } md:translate-x-0 w-64 ${sidebarCollapsed ? 'md:w-[78px]' : 'md:w-64'}`}
+      >
+        {/* Botón flotante para colapsar/expandir (desktop) */}
+        <button
+          type="button"
+          onClick={() => setSidebarCollapsed(c => !c)}
+          title={sidebarCollapsed ? 'Expandir barra (Ctrl+B)' : 'Contraer barra (Ctrl+B)'}
+          aria-label={sidebarCollapsed ? 'Expandir barra lateral' : 'Contraer barra lateral'}
+          className="hidden md:flex items-center justify-center w-6 h-6 rounded-full bg-slate-900 border border-white/15 text-slate-400 hover:text-white hover:bg-blue-600 hover:border-blue-400/60 shadow-lg transition-all duration-200 hover:scale-110 active:scale-95 absolute -right-3 top-[60px] z-50"
+        >
+          {sidebarCollapsed ? <PanelLeftOpen size={12} /> : <PanelLeftClose size={12} />}
+        </button>
 
         {/* Brand */}
-        <div className="px-5 pt-6 pb-5 flex items-center justify-between border-b border-white/5">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center flex-shrink-0 shadow-lg shadow-blue-900/40">
+        <div className={`pt-5 pb-4 flex items-center border-b border-white/[0.06] transition-all duration-300 ${
+          sidebarCollapsed ? 'md:px-0 md:justify-center px-5 justify-between' : 'px-5 justify-between'
+        }`}>
+          <button
+            type="button"
+            onClick={() => handleNav('resumen')}
+            onMouseEnter={(e) => showTooltip(e, { label: 'ECG Admin', sub: 'Ir al Resumen' })}
+            onMouseLeave={hideTooltip}
+            className={`flex items-center gap-3 group text-left ${sidebarCollapsed ? 'md:justify-center' : ''}`}
+          >
+            <div className="relative w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center flex-shrink-0 shadow-[0_6px_20px_rgba(37,99,235,0.45)] ring-1 ring-white/20 transition-transform duration-200 group-hover:scale-105 group-active:scale-95">
               <span className="text-white font-black text-xs tracking-tight">ECG</span>
             </div>
-            <div>
-              <p className="text-white font-extrabold text-sm leading-none">ECG Admin</p>
-              <p className="text-slate-500 text-[10px] font-medium mt-0.5">Panel de Control</p>
+            <div className={`overflow-hidden transition-all duration-200 ${sidebarCollapsed ? 'md:hidden' : 'block'}`}>
+              <p className="text-white font-extrabold text-[14px] leading-none tracking-tight">ECG Admin</p>
+              <p className="text-slate-400 text-[10px] font-medium mt-1">Panel de Control</p>
             </div>
-          </div>
-          <button onClick={() => setSidebarOpen(false)} className="md:hidden p-1.5 text-slate-500 hover:text-white rounded-lg hover:bg-white/5 transition-colors">
-            <ChevronLeft size={16} />
+          </button>
+          <button
+            onClick={() => setSidebarOpen(false)}
+            className="md:hidden p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/10 transition-colors"
+            aria-label="Cerrar menú"
+          >
+            <ChevronLeft size={18} />
           </button>
         </div>
 
-        {/* User profile */}
-        <div className="px-4 py-4 border-b border-white/5">
-          <div className="flex items-center gap-3 bg-white/5 rounded-xl px-3 py-2.5">
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-white font-black text-sm overflow-hidden ${avatarBg}`}>
-              {currentUser.avatar_url ? (
-                <img src={currentUser.avatar_url} alt="Avatar" className="w-full h-full object-cover" onError={(e) => { e.target.style.display='none'; e.target.nextSibling.style.display='block'; }} />
-              ) : null}
-              <span style={{ display: currentUser.avatar_url ? 'none' : 'block' }}>
-                {currentUser.name?.charAt(0)?.toUpperCase()}
+        {/* User profile (clickable → Mi Perfil) */}
+        <div className={`py-3.5 border-b border-white/[0.06] transition-all duration-300 ${sidebarCollapsed ? 'md:px-2.5 px-3.5' : 'px-3.5'}`}>
+          <button
+            type="button"
+            onClick={() => handleNav('perfil')}
+            onMouseEnter={(e) => showTooltip(e, { label: currentUser.name, sub: `${rolLabel} · Ver Perfil` })}
+            onMouseLeave={hideTooltip}
+            className={`w-full flex items-center gap-3 rounded-xl border transition-all duration-200 group ${
+              activeTab === 'perfil'
+                ? 'bg-white/[0.09] border-blue-400/35 shadow-sm'
+                : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/[0.06] hover:border-white/15'
+            } ${sidebarCollapsed ? 'md:justify-center md:p-1.5 px-3 py-2.5' : 'px-3 py-2.5'}`}
+          >
+            <div className="relative flex-shrink-0">
+              <div className={`w-9 h-9 rounded-full flex items-center justify-center text-white font-black text-sm overflow-hidden ring-2 ring-white/15 group-hover:ring-blue-400/50 transition-all ${avatarBg}`}>
+                {currentUser.avatar_url ? (
+                  <img
+                    src={currentUser.avatar_url}
+                    alt="Avatar"
+                    className="w-full h-full object-cover"
+                    onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling.style.display = 'block'; }}
+                  />
+                ) : null}
+                <span style={{ display: currentUser.avatar_url ? 'none' : 'block' }}>
+                  {currentUser.name?.charAt(0)?.toUpperCase()}
+                </span>
+              </div>
+              <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-slate-950" title="En línea" />
+            </div>
+            <div className={`min-w-0 flex-1 text-left ${sidebarCollapsed ? 'md:hidden' : 'block'}`}>
+              <p className="text-white font-bold text-[12.5px] truncate leading-tight group-hover:text-blue-100 transition-colors">
+                {currentUser.name}
+              </p>
+              <span className={`inline-flex items-center mt-1 px-1.5 py-0.5 rounded-md border text-[9px] font-extrabold uppercase tracking-wider leading-none ${rolBadgeBg}`}>
+                {rolLabel}
               </span>
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-white font-bold text-xs truncate leading-tight">{currentUser.name}</p>
-              <p className={`text-[10px] font-bold uppercase tracking-wider mt-0.5 ${rolColor}`}>{rolLabel}</p>
-            </div>
+            <ChevronRight
+              size={14}
+              className={`text-slate-500 group-hover:text-slate-200 group-hover:translate-x-0.5 transition-all flex-shrink-0 ${sidebarCollapsed ? 'md:hidden' : 'block'}`}
+            />
+          </button>
+        </div>
+
+        {/* Buscador rápido de módulos */}
+        <div className={`pt-3 pb-1 transition-all duration-300 ${sidebarCollapsed ? 'md:px-3 px-3.5' : 'px-3.5'}`}>
+          {sidebarCollapsed ? (
+            <button
+              type="button"
+              onClick={handleExpandAndSearch}
+              onMouseEnter={(e) => showTooltip(e, { label: 'Buscar módulo', sub: 'Expandir y filtrar (Ctrl+B)' })}
+              onMouseLeave={hideTooltip}
+              className="hidden md:flex w-full h-9 items-center justify-center rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.06] hover:border-white/15 text-slate-400 hover:text-white transition-all active:scale-95"
+              aria-label="Buscar módulo"
+            >
+              <Search size={15} />
+            </button>
+          ) : null}
+          <div className={`relative group ${sidebarCollapsed ? 'md:hidden' : 'block'}`}>
+            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-blue-400 transition-colors pointer-events-none" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={navSearch}
+              onChange={(e) => setNavSearch(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Escape') setNavSearch(''); }}
+              placeholder="Buscar módulo..."
+              className="w-full h-9 pl-8 pr-8 rounded-xl bg-white/[0.04] focus:bg-white/[0.07] border border-white/[0.06] focus:border-blue-400/45 text-[12px] text-slate-200 placeholder-slate-500 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/15 transition-all"
+            />
+            {navSearch && (
+              <button
+                type="button"
+                onClick={() => setNavSearch('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+                aria-label="Limpiar búsqueda"
+              >
+                <X size={12} />
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Nav */}
-        <nav className="flex-1 px-3 py-3 space-y-4 overflow-y-auto dark-scrollbar">
-          {navGroups.map(group => (
-            <div key={group.title} className="space-y-0.5">
-              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-3 pb-1.5">
-                {group.title}
-              </p>
-              {group.items.map(item => {
-                const active = activeTab === item.id;
-                return (
+        {/* Nav con grupos colapsables y fade de bordes */}
+        <nav className={`flex-1 py-3 overflow-y-auto overflow-x-hidden dark-scrollbar sidebar-scroll-mask space-y-2.5 ${
+          sidebarCollapsed ? 'md:px-2 px-3' : 'px-3'
+        }`}>
+          {filteredNavGroups.length === 0 ? (
+            <div className="px-3 py-8 text-center sidebar-item-fade">
+              <Search size={22} className="mx-auto text-slate-600 mb-2" />
+              <p className="text-xs font-semibold text-slate-400">Sin resultados</p>
+              <button
+                type="button"
+                onClick={() => setNavSearch('')}
+                className="mt-2 text-[11px] font-bold text-blue-400 hover:text-blue-300 transition-colors"
+              >
+                Limpiar búsqueda
+              </button>
+            </div>
+          ) : (
+            filteredNavGroups.map((group, gIdx) => {
+              const isGroupCollapsed = !normalizedSearch && !sidebarCollapsed && !!collapsedGroups[group.title];
+              const groupBadgeTotal = group.items.reduce((sum, it) => sum + (it.badge || 0), 0);
+
+              return (
+                <div
+                  key={group.title}
+                  className="sidebar-item-fade"
+                  style={{ animationDelay: `${gIdx * 35}ms` }}
+                >
+                  {/* Divisor sutil en modo compacto */}
+                  {sidebarCollapsed && gIdx > 0 && (
+                    <div className="hidden md:block mx-3 my-2 border-t border-white/[0.07]" />
+                  )}
+
+                  {/* Encabezado interactivo del grupo */}
                   <button
-                    key={item.id}
-                    onClick={() => handleNav(item.id)}
-                    className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-semibold transition-all group relative ${
-                      active
-                        ? 'bg-gradient-to-r from-blue-600/20 to-white/5 text-white shadow-sm ring-1 ring-white/10'
-                        : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.04]'
+                    type="button"
+                    onClick={() => toggleGroup(group.title)}
+                    className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold text-slate-500 hover:text-slate-300 uppercase tracking-[0.12em] transition-colors group ${
+                      sidebarCollapsed ? 'md:hidden' : 'flex'
                     }`}
                   >
-                    {active && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-r bg-blue-400" />}
-                    <span className={`relative flex-shrink-0 transition-colors ${active ? item.color : 'text-slate-500 group-hover:text-slate-300'}`}>
-                      {item.icon}
-                      {item.badge > 0 && (
-                        <span className="absolute -top-1.5 -right-1.5 flex items-center justify-center">
-                          <span className="absolute inline-flex w-full h-full rounded-full bg-red-400 opacity-75 animate-ping" />
-                          <span className="relative flex items-center justify-center bg-red-500 text-white text-[9px] font-black rounded-full min-w-[16px] h-4 px-1 leading-none">
-                            {item.badge > 99 ? '99+' : item.badge}
-                          </span>
+                    <span className="truncate">{group.title}</span>
+                    <span className="flex items-center gap-1.5">
+                      {isGroupCollapsed && groupBadgeTotal > 0 && (
+                        <span className="bg-red-500 text-white text-[9px] font-black rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center leading-none">
+                          {groupBadgeTotal > 99 ? '99+' : groupBadgeTotal}
                         </span>
                       )}
+                      <ChevronDown
+                        size={12}
+                        className={`text-slate-600 group-hover:text-slate-400 transition-transform duration-200 ${
+                          isGroupCollapsed ? '-rotate-90' : 'rotate-0'
+                        }`}
+                      />
                     </span>
-                    <span className="flex-1 text-left truncate">{item.label}</span>
-                    {active && <span className="w-1.5 h-1.5 rounded-full bg-blue-400 flex-shrink-0" />}
                   </button>
-                );
-              })}
-            </div>
-          ))}
+
+                  {/* Ítems con acordeón animado */}
+                  <div className="sidebar-accordion" data-open={String(!isGroupCollapsed)}>
+                    <div className="sidebar-accordion-inner space-y-0.5 pt-0.5">
+                      {group.items.map(item => {
+                        const active = activeTab === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => handleNav(item.id)}
+                            onMouseEnter={(e) => showTooltip(e, { label: item.label, sub: group.title, badge: item.badge })}
+                            onMouseLeave={hideTooltip}
+                            className={`w-full flex items-center rounded-xl text-[13px] font-semibold transition-all duration-200 group relative active:scale-[0.98] ${
+                              sidebarCollapsed ? 'md:justify-center md:px-0 md:py-2 px-2.5 py-2 gap-3' : 'px-2.5 py-2 gap-3'
+                            } ${
+                              active
+                                ? 'bg-gradient-to-r from-blue-600/25 via-blue-500/10 to-white/[0.03] text-white ring-1 ring-blue-400/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+                                : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.05]'
+                            }`}
+                          >
+                            {/* Indicador vertical activo con brillo */}
+                            {active && (
+                              <span className="sidebar-active-pill absolute left-0 top-1/2 w-[3px] h-5 rounded-r-full bg-gradient-to-b from-sky-300 via-blue-400 to-blue-600 shadow-[0_0_12px_rgba(96,165,250,0.85)]" />
+                            )}
+
+                            {/* Contenedor de icono */}
+                            <span
+                              className={`relative flex items-center justify-center w-8 h-8 rounded-lg flex-shrink-0 transition-all duration-200 group-hover:scale-105 ${
+                                active
+                                  ? `bg-white/[0.09] ${item.color} shadow-sm`
+                                  : 'bg-white/[0.02] text-slate-500 group-hover:bg-white/[0.06] group-hover:text-slate-200'
+                              }`}
+                            >
+                              {item.icon}
+                              {item.badge > 0 && sidebarCollapsed && (
+                                <span className="hidden md:flex absolute -top-1 -right-1 items-center justify-center bg-red-500 text-white text-[9px] font-black rounded-full min-w-[15px] h-[15px] px-1 leading-none ring-2 ring-slate-950">
+                                  {item.badge > 9 ? '9+' : item.badge}
+                                </span>
+                              )}
+                            </span>
+
+                            {/* Texto del módulo */}
+                            <span className={`flex-1 text-left truncate transition-transform duration-200 group-hover:translate-x-0.5 ${
+                              sidebarCollapsed ? 'md:hidden' : 'block'
+                            }`}>
+                              {item.label}
+                            </span>
+
+                            {/* Badge numérico expandido */}
+                            {item.badge > 0 && (
+                              <span className={`relative flex items-center justify-center flex-shrink-0 ${sidebarCollapsed ? 'md:hidden' : 'flex'}`}>
+                                <span className="absolute inline-flex w-full h-full rounded-full bg-red-400 opacity-60 animate-ping" />
+                                <span className="relative bg-red-500 text-white text-[10px] font-black rounded-full min-w-[19px] h-[19px] px-1.5 flex items-center justify-center leading-none shadow-sm">
+                                  {item.badge > 99 ? '99+' : item.badge}
+                                </span>
+                              </span>
+                            )}
+
+                            {/* Punto indicador activo */}
+                            {active && !(item.badge > 0) && (
+                              <span className={`w-1.5 h-1.5 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.9)] flex-shrink-0 ${sidebarCollapsed ? 'md:hidden' : 'block'}`} />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
         </nav>
 
         {/* Accesos rápidos y Cerrar sesión */}
-        <div className="px-3 pt-2.5 pb-4 border-t border-white/5 bg-slate-950/95 space-y-1">
-          <div className="grid grid-cols-2 gap-1.5 pb-1">
+        <div className={`pt-2.5 pb-4 border-t border-white/[0.06] bg-slate-950/60 backdrop-blur-sm space-y-1.5 transition-all duration-300 ${
+          sidebarCollapsed ? 'md:px-2 px-3' : 'px-3'
+        }`}>
+          <div className={`grid gap-1.5 ${sidebarCollapsed ? 'md:grid-cols-1 grid-cols-2' : 'grid-cols-2'}`}>
             <button
+              type="button"
               onClick={() => window.open('/asistencia', '_blank')}
-              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-emerald-500/10 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/15 border border-emerald-500/15 transition-all text-xs font-bold"
-              title="Abrir Checador en nueva pestaña"
+              onMouseEnter={(e) => showTooltip(e, { label: 'Checador (Kiosco)', sub: 'Abrir en nueva pestaña' })}
+              onMouseLeave={hideTooltip}
+              className={`flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500/10 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/20 border border-emerald-500/20 hover:border-emerald-400/40 transition-all duration-200 active:scale-95 text-xs font-bold ${
+                sidebarCollapsed ? 'md:h-9 md:px-0 py-2 px-2.5' : 'py-2 px-2.5'
+              }`}
+              title={sidebarCollapsed ? undefined : 'Abrir Checador en nueva pestaña'}
             >
-              <Clock size={14} />
-              <span>Checador</span>
+              <Clock size={14} className="flex-shrink-0" />
+              <span className={sidebarCollapsed ? 'md:hidden' : 'inline'}>Checador</span>
             </button>
             <button
+              type="button"
               onClick={onGoToPortal}
-              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-white/[0.04] text-slate-300 hover:text-white hover:bg-white/10 border border-white/5 transition-all text-xs font-bold"
-              title="Volver al portal público"
+              onMouseEnter={(e) => showTooltip(e, { label: 'Ver Portal', sub: 'Ir al sitio público' })}
+              onMouseLeave={hideTooltip}
+              className={`flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.04] text-slate-300 hover:text-white hover:bg-white/10 border border-white/[0.07] hover:border-white/20 transition-all duration-200 active:scale-95 text-xs font-bold ${
+                sidebarCollapsed ? 'md:h-9 md:px-0 py-2 px-2.5' : 'py-2 px-2.5'
+              }`}
+              title={sidebarCollapsed ? undefined : 'Volver al portal público'}
             >
-              <Home size={14} />
-              <span>Ver Portal</span>
+              <Home size={14} className="flex-shrink-0" />
+              <span className={sidebarCollapsed ? 'md:hidden' : 'inline'}>Ver Portal</span>
             </button>
           </div>
-          <button onClick={onLogout} className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-red-400/85 hover:bg-red-500/10 hover:text-red-400 transition-all text-[13px] font-semibold group">
-            <LogOut size={15} className="group-hover:translate-x-0.5 transition-transform" />
-            Cerrar sesión
+          <button
+            type="button"
+            onClick={onLogout}
+            onMouseEnter={(e) => showTooltip(e, { label: 'Cerrar sesión', sub: 'Salir de tu cuenta' })}
+            onMouseLeave={hideTooltip}
+            className={`w-full flex items-center rounded-xl text-red-400/85 hover:bg-red-500/15 hover:text-red-300 transition-all duration-200 text-[13px] font-semibold group active:scale-[0.98] ${
+              sidebarCollapsed ? 'md:justify-center md:h-9 md:px-0 gap-3 px-3 py-2' : 'gap-3 px-3 py-2'
+            }`}
+          >
+            <LogOut size={15} className="flex-shrink-0 group-hover:translate-x-0.5 transition-transform duration-200" />
+            <span className={sidebarCollapsed ? 'md:hidden' : 'inline'}>Cerrar sesión</span>
           </button>
         </div>
       </aside>
+
+      {/* Tooltip flotante para modo compacto (nunca recortado por overflow) */}
+      {sidebarCollapsed && tooltip && (
+        <div
+          className="hidden md:flex fixed z-[70] pointer-events-none sidebar-tooltip items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-900/95 backdrop-blur-md border border-white/15 shadow-[0_12px_28px_rgba(2,6,23,0.55)]"
+          style={{ top: tooltip.top, left: tooltip.left }}
+        >
+          <span className="absolute -left-1.5 top-1/2 -translate-y-1/2 w-2.5 h-2.5 rotate-45 bg-slate-900 border-l border-b border-white/15" />
+          <div className="relative">
+            <p className="text-xs font-bold text-white whitespace-nowrap leading-tight">{tooltip.label}</p>
+            {tooltip.sub && (
+              <p className="text-[10px] font-medium text-slate-400 whitespace-nowrap leading-tight mt-0.5">{tooltip.sub}</p>
+            )}
+          </div>
+          {tooltip.badge > 0 && (
+            <span className="relative bg-red-500 text-white text-[10px] font-black rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center leading-none">
+              {tooltip.badge > 99 ? '99+' : tooltip.badge}
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Mobile top bar */}
       <header className="md:hidden fixed top-0 left-0 right-0 z-30 bg-slate-950 px-4 py-3 flex items-center gap-3 border-b border-white/5">
@@ -1621,7 +1929,9 @@ const AdminDashboard = ({ currentUser, onGoToPortal, onLogout, onImpersonate }) 
       </header>
 
       {/* Main content */}
-      <main className="md:ml-64 pt-14 md:pt-0 min-h-screen">
+      <main className={`pt-14 md:pt-0 min-h-screen transition-[margin-left] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        sidebarCollapsed ? 'md:ml-[78px]' : 'md:ml-64'
+      }`}>
         {/* Top bar (desktop) */}
         <div className="hidden md:flex items-center gap-4 px-8 py-3.5 bg-white/95 backdrop-blur-md border-b border-slate-200/70 sticky top-0 z-20">
           <div className="flex items-center gap-2 text-xs text-slate-400 font-semibold">

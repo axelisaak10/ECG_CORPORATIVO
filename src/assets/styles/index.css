@@ -42,15 +42,21 @@ body {
   background: #94a3b8;
 }
 
-/* Scrollbar oscuro para paneles laterales */
+/* Scrollbar oscuro y minimalista para paneles laterales (sin flechas) */
 .dark-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+  scrollbar-width: none; /* Oculta scrollbar con flechas nativas en Firefox/Chromium nuevo */
+  -ms-overflow-style: none;
 }
 
 .dark-scrollbar::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 4px;
+  height: 4px;
+}
+
+.dark-scrollbar::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .dark-scrollbar::-webkit-scrollbar-track {
@@ -58,12 +64,105 @@ body {
 }
 
 .dark-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.25);
+  background: rgba(148, 163, 184, 0.16);
   border-radius: 9999px;
+  transition: background 0.2s ease;
+}
+
+.dark-scrollbar:hover::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.34);
 }
 
 .dark-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.45);
+  background: rgba(96, 165, 250, 0.55);
+}
+
+/* Degradado sutil en bordes superior/inferior del área desplazable */
+.sidebar-scroll-mask {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    black 14px,
+    black calc(100% - 18px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    black 14px,
+    black calc(100% - 18px),
+    transparent 100%
+  );
+}
+
+/* Animación de acordeón fluido para grupos del sidebar */
+.sidebar-accordion {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+}
+
+.sidebar-accordion[data-open="false"] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.sidebar-accordion-inner {
+  overflow: hidden;
+}
+
+/* Animaciones de acento y micro-interacciones del sidebar */
+@keyframes sidebarActivePill {
+  0% {
+    transform: translateY(-50%) scaleY(0.2);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(-50%) scaleY(1);
+    opacity: 1;
+  }
+}
+
+.sidebar-active-pill {
+  animation: sidebarActivePill 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes sidebarTooltipIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-50%) translateX(-6px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(-50%) translateX(0) scale(1);
+  }
+}
+
+.sidebar-tooltip {
+  animation: sidebarTooltipIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes sidebarItemFade {
+  0% {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.sidebar-item-fade {
+  animation: sidebarItemFade 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sidebar-ambient-bg {
+  background:
+    radial-gradient(ellipse 140% 42% at 25% 0%, rgba(37, 99, 235, 0.22) 0%, rgba(37, 99, 235, 0) 70%),
+    radial-gradient(ellipse 90% 30% at 85% 100%, rgba(99, 102, 241, 0.1) 0%, rgba(99, 102, 241, 0) 70%),
+    linear-gradient(180deg, #060a14 0%, #090e1a 50%, #060a13 100%);
 }
 
 /* Utilidades generales */
