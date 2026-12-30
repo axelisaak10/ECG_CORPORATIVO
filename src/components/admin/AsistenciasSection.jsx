@@ -438,15 +438,16 @@ const PaseCell = ({
   if (!registro) {
     return (
       <div className="flex items-center gap-2">
-        <span className="text-xs font-medium text-slate-300">—</span>
-        {isSuperAdmin && (
+        {isSuperAdmin ? (
           <button
             onClick={onQuickAdd}
-            title={`Poner ${tipo}`}
-            className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-600 bg-purple-50 hover:bg-purple-100 border border-purple-200/70 px-2 py-0.5 rounded-lg transition-colors"
+            title={`Registrar ${tipo}`}
+            className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 hover:text-purple-700 bg-slate-50 hover:bg-purple-50 border border-dashed border-slate-300 hover:border-purple-300 px-2.5 py-1 rounded-lg transition-all whitespace-nowrap"
           >
-            <Plus size={11} /> Poner
+            <Plus size={11} /> {isEntrada ? 'Entrada' : 'Salida'}
           </button>
+        ) : (
+          <span className="text-xs font-medium text-slate-300">—</span>
         )}
       </div>
     );
@@ -700,8 +701,9 @@ const AsistenciasSection = ({ currentUser }) => {
     return dailyRows.filter((row) => {
       if (rolFilter !== 'todos' && String(row.persona.nivel) !== rolFilter) return false;
       if (estadoFilter !== 'todos') {
+        if (estadoFilter === 'presentes' && !row.entrada && !row.salida) return false;
         if (estadoFilter === 'en_turno' && row.estado !== 'en_turno' && row.estado !== 'solo_salida') return false;
-        if (estadoFilter !== 'en_turno' && row.estado !== estadoFilter) return false;
+        if (estadoFilter !== 'presentes' && estadoFilter !== 'en_turno' && row.estado !== estadoFilter) return false;
       }
       if (!q) return true;
       return (
@@ -850,8 +852,12 @@ const AsistenciasSection = ({ currentUser }) => {
     );
   };
 
+  const toggleEstadoFilter = (val) => {
+    setEstadoFilter((prev) => (prev === val ? 'todos' : val));
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Modales exclusivos de Super Administrador */}
       {isSuperAdmin && registerModal && (
         <RegistrarAsistenciaModal
@@ -875,53 +881,61 @@ const AsistenciasSection = ({ currentUser }) => {
         />
       )}
 
-      {/* Encabezado */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-              Lista de Asistencias
+      {/* Encabezado limpio en una sola fila */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+              Asistencias
             </h1>
             {isSuperAdmin ? (
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
-                <ShieldCheck size={12} /> Superadmin · Edición habilitada
+              <span
+                title="Puedes agregar, editar y eliminar registros"
+                className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200/80 whitespace-nowrap"
+              >
+                <ShieldCheck size={11} /> Editor
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
-                <Lock size={12} /> Solo lectura · Edita solo Superadmin
+              <span
+                title="Solo un Superadmin puede editar registros"
+                className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200/80 whitespace-nowrap"
+              >
+                <Lock size={11} /> Lectura
               </span>
             )}
           </div>
-          <p className="text-slate-500 text-sm mt-1">
-            Control de entradas y salidas de todos los trabajadores y administradores de ECG Corporativo.
+          <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
+            Entradas y salidas del equipo
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-shrink-0">
           <button
             onClick={reloadCurrent}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold shadow-sm transition-all disabled:opacity-50"
+            title="Actualizar lista"
+            aria-label="Actualizar"
+            className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 shadow-sm transition-all disabled:opacity-50"
           >
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-            Actualizar
+            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
           </button>
 
           <button
             onClick={handleExportCSV}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold shadow-sm transition-all"
+            title="Descargar en Excel (CSV)"
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold shadow-sm transition-all whitespace-nowrap"
           >
             <Download size={14} className="text-emerald-600" />
-            Exportar Excel (CSV)
+            <span>Exportar</span>
           </button>
 
           {isSuperAdmin && (
             <button
               onClick={() => setRegisterModal({ fecha: subTab === 'diaria' ? fechaDia : hoy, tipo: 'entrada' })}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-bold shadow-sm transition-all"
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-bold shadow-sm transition-all whitespace-nowrap"
             >
               <Plus size={15} />
-              Poner asistencia
+              <span>Registrar</span>
             </button>
           )}
         </div>
@@ -929,13 +943,13 @@ const AsistenciasSection = ({ currentUser }) => {
 
       {/* Notificaciones */}
       {toastMsg && (
-        <div className="flex items-center gap-2.5 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold px-4 py-3 rounded-xl">
+        <div className="flex items-center gap-2.5 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold px-4 py-2.5 rounded-xl">
           <Check size={15} className="flex-shrink-0" />
           <span>{toastMsg}</span>
         </div>
       )}
       {errorMsg && (
-        <div className="flex items-center gap-2.5 bg-red-50 border border-red-200 text-red-700 text-xs font-bold px-4 py-3 rounded-xl">
+        <div className="flex items-center gap-2.5 bg-red-50 border border-red-200 text-red-700 text-xs font-bold px-4 py-2.5 rounded-xl">
           <AlertCircle size={15} className="flex-shrink-0" />
           <span>{errorMsg}</span>
           <button onClick={() => setErrorMsg('')} className="ml-auto p-1 hover:bg-red-100 rounded">
@@ -944,29 +958,29 @@ const AsistenciasSection = ({ currentUser }) => {
         </div>
       )}
 
-      {/* Pestañas: Pase de Lista Diario vs Historial por Persona */}
-      <div className="flex border-b border-slate-200 gap-1">
+      {/* Selector de vista compacto tipo píldora */}
+      <div className="inline-flex bg-slate-100/90 border border-slate-200/70 rounded-xl p-1 gap-1">
         <button
           onClick={() => setSubTab('diaria')}
-          className={`px-5 py-3 text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
+          className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all inline-flex items-center gap-1.5 whitespace-nowrap ${
             subTab === 'diaria'
-              ? 'border-emerald-600 text-emerald-700'
-              : 'border-transparent text-slate-400 hover:text-slate-600'
+              ? 'bg-white text-emerald-700 shadow-sm'
+              : 'text-slate-500 hover:text-slate-800'
           }`}
         >
-          <CalendarCheck size={16} />
-          Pase de Lista por Día
+          <CalendarCheck size={14} />
+          Por día
         </button>
         <button
           onClick={() => setSubTab('historial')}
-          className={`px-5 py-3 text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
+          className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all inline-flex items-center gap-1.5 whitespace-nowrap ${
             subTab === 'historial'
-              ? 'border-emerald-600 text-emerald-700'
-              : 'border-transparent text-slate-400 hover:text-slate-600'
+              ? 'bg-white text-emerald-700 shadow-sm'
+              : 'text-slate-500 hover:text-slate-800'
           }`}
         >
-          <History size={16} />
-          Historial por Persona / Fechas
+          <History size={14} />
+          Historial
         </button>
       </div>
 
@@ -974,60 +988,93 @@ const AsistenciasSection = ({ currentUser }) => {
       {/* VISTA 1: PASE DE LISTA DIARIO                                      */}
       {/* ═══════════════════════════════════════════════════════════════════ */}
       {subTab === 'diaria' && (
-        <div className="space-y-5">
-          {/* KPIs del día */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Personal Total</span>
-                <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
-                  <Users size={16} />
-                </div>
+        <div className="space-y-3.5">
+          {/* Resumen interactivo: un clic filtra la lista */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setEstadoFilter('todos')}
+              className={`bg-white rounded-2xl p-3 border text-left transition-all flex items-center gap-3 hover:shadow-sm ${
+                estadoFilter === 'todos'
+                  ? 'border-slate-300 ring-2 ring-slate-200/80 shadow-sm'
+                  : 'border-slate-100 hover:border-slate-200'
+              }`}
+            >
+              <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center flex-shrink-0">
+                <Users size={18} />
               </div>
-              <p className="text-3xl font-black text-slate-800">{dailyStats.total}</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">trabajadores y admins</p>
-            </div>
+              <div className="min-w-0">
+                <p className="text-2xl font-black text-slate-900 leading-none tabular-nums">{dailyStats.total}</p>
+                <p className="text-[11px] font-semibold text-slate-500 mt-1 truncate">Todos</p>
+              </div>
+            </button>
 
-            <div className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Con Asistencia</span>
-                <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
-                  <LogIn size={16} />
-                </div>
+            <button
+              type="button"
+              onClick={() => toggleEstadoFilter('presentes')}
+              className={`bg-white rounded-2xl p-3 border text-left transition-all flex items-center gap-3 hover:shadow-sm ${
+                estadoFilter === 'presentes'
+                  ? 'border-emerald-300 ring-2 ring-emerald-200/70 shadow-sm'
+                  : 'border-slate-100 hover:border-emerald-200'
+              }`}
+            >
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0">
+                <LogIn size={18} />
               </div>
-              <p className="text-3xl font-black text-emerald-700">{dailyStats.presentes}</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                {dailyStats.total > 0 ? `${Math.round((dailyStats.presentes / dailyStats.total) * 100)}% del equipo` : '—'}
-              </p>
-            </div>
+              <div className="min-w-0">
+                <div className="flex items-baseline gap-1.5">
+                  <p className="text-2xl font-black text-emerald-700 leading-none tabular-nums">{dailyStats.presentes}</p>
+                  {dailyStats.total > 0 && (
+                    <span className="text-[10px] font-bold text-emerald-600/80 tabular-nums">
+                      {Math.round((dailyStats.presentes / dailyStats.total) * 100)}%
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] font-semibold text-slate-500 mt-1 truncate">Presentes</p>
+              </div>
+            </button>
 
-            <div className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Jornada Completa</span>
-                <div className="w-8 h-8 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center">
-                  <CheckCircle2 size={16} />
-                </div>
+            <button
+              type="button"
+              onClick={() => toggleEstadoFilter('completo')}
+              className={`bg-white rounded-2xl p-3 border text-left transition-all flex items-center gap-3 hover:shadow-sm ${
+                estadoFilter === 'completo'
+                  ? 'border-blue-300 ring-2 ring-blue-200/70 shadow-sm'
+                  : 'border-slate-100 hover:border-blue-200'
+              }`}
+            >
+              <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0">
+                <CheckCircle2 size={18} />
               </div>
-              <p className="text-3xl font-black text-blue-700">{dailyStats.completos}</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">entrada y salida registradas</p>
-            </div>
+              <div className="min-w-0">
+                <p className="text-2xl font-black text-blue-700 leading-none tabular-nums">{dailyStats.completos}</p>
+                <p className="text-[11px] font-semibold text-slate-500 mt-1 truncate">Completos</p>
+              </div>
+            </button>
 
-            <div className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Sin Registro</span>
-                <div className="w-8 h-8 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center">
-                  <AlertCircle size={16} />
-                </div>
+            <button
+              type="button"
+              onClick={() => toggleEstadoFilter('ausente')}
+              className={`bg-white rounded-2xl p-3 border text-left transition-all flex items-center gap-3 hover:shadow-sm ${
+                estadoFilter === 'ausente'
+                  ? 'border-rose-300 ring-2 ring-rose-200/70 shadow-sm'
+                  : 'border-slate-100 hover:border-rose-200'
+              }`}
+            >
+              <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center flex-shrink-0">
+                <AlertCircle size={18} />
               </div>
-              <p className="text-3xl font-black text-rose-600">{dailyStats.ausentes}</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">sin pase en esta fecha</p>
-            </div>
+              <div className="min-w-0">
+                <p className="text-2xl font-black text-rose-600 leading-none tabular-nums">{dailyStats.ausentes}</p>
+                <p className="text-[11px] font-semibold text-slate-500 mt-1 truncate">Sin registro</p>
+              </div>
+            </button>
           </div>
 
-          {/* Controles de fecha y filtros */}
-          <div className="bg-white rounded-2xl p-3 sm:p-3.5 border border-slate-100 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[auto_1fr_auto_auto] gap-2.5 items-center">
+          {/* Barra simple: Fecha + Buscador + Rol */}
+          <div className="bg-white rounded-2xl p-2.5 sm:p-3 border border-slate-100 shadow-sm flex flex-wrap items-center gap-2">
             {/* Selector de fecha con flechas */}
-            <div className="flex items-center justify-between sm:justify-start gap-1 bg-slate-50 border border-slate-200 rounded-xl p-1">
+            <div className="flex items-center gap-0.5 bg-slate-50 border border-slate-200/90 rounded-xl p-0.5 flex-shrink-0">
               <button
                 onClick={() => setFechaDia((f) => addDays(f, -1))}
                 title="Día anterior"
@@ -1039,7 +1086,7 @@ const AsistenciasSection = ({ currentUser }) => {
                 type="date"
                 value={fechaDia}
                 onChange={(e) => setFechaDia(e.target.value || hoy)}
-                className="bg-transparent text-xs font-extrabold text-slate-800 px-1.5 py-1 focus:outline-none"
+                className="bg-transparent text-xs font-extrabold text-slate-800 px-1 py-1 focus:outline-none"
               />
               <button
                 onClick={() => setFechaDia((f) => addDays(f, 1))}
@@ -1051,47 +1098,45 @@ const AsistenciasSection = ({ currentUser }) => {
               {fechaDia !== hoy && (
                 <button
                   onClick={() => setFechaDia(hoy)}
-                  className="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10.5px] font-bold hover:bg-emerald-700 transition-colors"
+                  className="ml-0.5 mr-0.5 px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10.5px] font-bold hover:bg-emerald-700 transition-colors"
                 >
                   Hoy
                 </button>
               )}
             </div>
 
-            {/* Buscador */}
-            <div className="relative min-w-0">
+            {/* Buscador amplio */}
+            <div className="relative flex-1 min-w-[170px]">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar trabajador o administrador..."
-                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
+                placeholder="Buscar persona..."
+                className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200/90 bg-slate-50 text-xs sm:text-sm font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
               />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/70"
+                  aria-label="Limpiar búsqueda"
+                >
+                  <X size={12} />
+                </button>
+              )}
             </div>
 
-            {/* Filtro de Rol */}
+            {/* Filtro de Rol compacto */}
             <select
               value={rolFilter}
               onChange={(e) => setRolFilter(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:border-emerald-400"
+              className="px-3 py-2 rounded-xl border border-slate-200/90 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:border-emerald-400 cursor-pointer"
             >
               <option value="todos">Todos los roles</option>
               <option value="1">Trabajadores</option>
-              <option value="2">Administradores</option>
+              <option value="2">Admins</option>
               <option value="3">Super Admins</option>
-            </select>
-
-            {/* Filtro de Estado */}
-            <select
-              value={estadoFilter}
-              onChange={(e) => setEstadoFilter(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:border-emerald-400"
-            >
-              <option value="todos">Todos los estados</option>
-              <option value="completo">Jornada completa</option>
-              <option value="en_turno">En turno (sin salida)</option>
-              <option value="ausente">Sin registro</option>
             </select>
           </div>
 
@@ -1240,108 +1285,122 @@ const AsistenciasSection = ({ currentUser }) => {
       {subTab === 'historial' && (
         <div className="space-y-5">
           {/* Controles del historial */}
-          <div className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-3">
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-              {/* Persona */}
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                  Trabajador / Administrador
-                </label>
-                <select
-                  value={personaHistId}
-                  onChange={(e) => setPersonaHistId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:border-emerald-400"
+          <div className="bg-white rounded-2xl p-3 sm:p-3.5 border border-slate-100 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-end">
+            {/* Persona */}
+            <div>
+              <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                Persona
+              </label>
+              <select
+                value={personaHistId}
+                onChange={(e) => setPersonaHistId(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200/90 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:bg-white focus:border-emerald-400"
+              >
+                <option value="todos">Todo el equipo</option>
+                {personal.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Desde */}
+            <div>
+              <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                Desde
+              </label>
+              <input
+                type="date"
+                value={fechaInicio}
+                onChange={(e) => setFechaInicio(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200/90 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:bg-white focus:border-emerald-400"
+              />
+            </div>
+
+            {/* Hasta */}
+            <div>
+              <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                Hasta
+              </label>
+              <input
+                type="date"
+                value={fechaFin}
+                onChange={(e) => setFechaFin(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200/90 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:bg-white focus:border-emerald-400"
+              />
+            </div>
+
+            {/* Atajos rápidos */}
+            <div>
+              <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                Rápido
+              </label>
+              <div className="flex gap-1.5">
+                <button
+                  onClick={() => { setFechaInicio(addDays(hoy, -6)); setFechaFin(hoy); }}
+                  className="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition-colors"
                 >
-                  <option value="todos">Todos los trabajadores y admins</option>
-                  {personal.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.nombre} — {p.rol}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Desde */}
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                  Desde
-                </label>
-                <input
-                  type="date"
-                  value={fechaInicio}
-                  onChange={(e) => setFechaInicio(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:border-emerald-400"
-                />
-              </div>
-
-              {/* Hasta */}
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                  Hasta
-                </label>
-                <input
-                  type="date"
-                  value={fechaFin}
-                  onChange={(e) => setFechaFin(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:border-emerald-400"
-                />
-              </div>
-
-              {/* Atajos rápidos */}
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                  Periodo rápido
-                </label>
-                <div className="flex gap-1.5">
-                  <button
-                    onClick={() => { setFechaInicio(addDays(hoy, -6)); setFechaFin(hoy); }}
-                    className="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition-colors"
-                  >
-                    7 días
-                  </button>
-                  <button
-                    onClick={() => { setFechaInicio(addDays(hoy, -14)); setFechaFin(hoy); }}
-                    className="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition-colors"
-                  >
-                    15 días
-                  </button>
-                  <button
-                    onClick={() => {
-                      const d = new Date();
-                      const first = toLocalISODate(new Date(d.getFullYear(), d.getMonth(), 1));
-                      setFechaInicio(first);
-                      setFechaFin(hoy);
-                    }}
-                    className="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition-colors"
-                  >
-                    Este mes
-                  </button>
-                </div>
+                  7d
+                </button>
+                <button
+                  onClick={() => { setFechaInicio(addDays(hoy, -14)); setFechaFin(hoy); }}
+                  className="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition-colors"
+                >
+                  15d
+                </button>
+                <button
+                  onClick={() => {
+                    const d = new Date();
+                    const first = toLocalISODate(new Date(d.getFullYear(), d.getMonth(), 1));
+                    setFechaInicio(first);
+                    setFechaFin(hoy);
+                  }}
+                  className="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition-colors"
+                >
+                  Mes
+                </button>
               </div>
             </div>
           </div>
 
-          {/* KPIs del Historial */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
-              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Días con registro</p>
-              <p className="text-3xl font-black text-slate-800">{historyStats.diasConRegistro}</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">en el periodo elegido</p>
+          {/* KPIs compactos del Historial */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div className="bg-white rounded-2xl p-3 border border-slate-100 shadow-sm flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center flex-shrink-0">
+                <Calendar size={17} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-2xl font-black text-slate-900 leading-none tabular-nums">{historyStats.diasConRegistro}</p>
+                <p className="text-[11px] font-semibold text-slate-500 mt-1 truncate">Días</p>
+              </div>
             </div>
-            <div className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
-              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Jornadas completas</p>
-              <p className="text-3xl font-black text-emerald-700">{historyStats.completos}</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">con entrada y salida</p>
+            <div className="bg-white rounded-2xl p-3 border border-slate-100 shadow-sm flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0">
+                <CheckCircle2 size={17} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-2xl font-black text-emerald-700 leading-none tabular-nums">{historyStats.completos}</p>
+                <p className="text-[11px] font-semibold text-slate-500 mt-1 truncate">Completos</p>
+              </div>
             </div>
-            <div className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
-              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Horas acumuladas</p>
-              <p className="text-3xl font-black text-blue-700">{formatDuration(historyStats.totalMins)}</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">de jornadas completas</p>
+            <div className="bg-white rounded-2xl p-3 border border-slate-100 shadow-sm flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0">
+                <Clock size={17} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-2xl font-black text-blue-700 leading-none tabular-nums">{formatDuration(historyStats.totalMins)}</p>
+                <p className="text-[11px] font-semibold text-slate-500 mt-1 truncate">Horas</p>
+              </div>
             </div>
-            <div className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
-              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Personas listadas</p>
-              <p className="text-3xl font-black text-slate-800">{historyStats.personasUnicas}</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">con al menos 1 pase</p>
+            <div className="bg-white rounded-2xl p-3 border border-slate-100 shadow-sm flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center flex-shrink-0">
+                <Users size={17} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-2xl font-black text-slate-900 leading-none tabular-nums">{historyStats.personasUnicas}</p>
+                <p className="text-[11px] font-semibold text-slate-500 mt-1 truncate">Personas</p>
+              </div>
             </div>
           </div>
 
