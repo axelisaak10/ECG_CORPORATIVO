@@ -673,6 +673,8 @@ const CotizacionForm = ({
   const [searchArt, setSearchArt] = useState('');
   const [searchHer, setSearchHer] = useState('');
   const [filterCat, setFilterCat] = useState('todos');
+  const [showArtList, setShowArtList] = useState(false);
+  const [showHerList, setShowHerList] = useState(false);
   const [openSections, setOpenSections] = useState({
     basica: true,
     articulos: true,
@@ -931,7 +933,7 @@ const CotizacionForm = ({
           <div className="flex gap-1.5 overflow-x-auto pb-1 mb-3 no-scrollbar chips-fade-x pr-6">
             <button
               type="button"
-              onClick={() => setFilterCat('todos')}
+              onClick={() => { setFilterCat('todos'); setShowArtList(false); }}
               className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap border transition-all active:scale-95 ${
                 filterCat === 'todos'
                   ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
@@ -944,7 +946,7 @@ const CotizacionForm = ({
               <button
                 type="button"
                 key={cat}
-                onClick={() => setFilterCat(cat)}
+                onClick={() => { setFilterCat(cat); setShowArtList(true); }}
                 className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap border transition-all active:scale-95 ${
                   filterCat === cat
                     ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
@@ -956,56 +958,119 @@ const CotizacionForm = ({
             ))}
           </div>
 
-          {/* Search + select + add */}
+          {/* Buscador + lista desplegable acotada al ancho de la tarjeta (1 clic para agregar) */}
           <div className="space-y-2 mb-3.5">
-            <div className="relative">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-              <input
-                type="text"
-                placeholder="Buscar artículo por nombre, código o categoría..."
-                className={inputCls + ' pl-9 pr-8'}
-                value={searchArt}
-                onChange={e => setSearchArt(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === 'Enter' && canAddArt) {
-                    e.preventDefault();
-                    addArticulo();
-                  }
-                }}
-              />
-              {searchArt && (
-                <button
-                  type="button"
-                  onClick={() => setSearchArt('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/70"
-                  aria-label="Limpiar búsqueda"
-                >
-                  <X size={12} />
-                </button>
-              )}
-            </div>
             <div className="flex flex-col sm:flex-row gap-2">
-              <select className={inputCls + ' min-w-0 flex-1'} value={selArt} onChange={e => setSelArt(e.target.value)}>
-                <option value="">
-                  {filteredArticulos.length === 1
-                    ? `Enter para agregar: ${filteredArticulos[0].nombre}`
-                    : `— ${filteredArticulos.length} artículos ${filterCat !== 'todos' ? `en ${filterCat}` : ''} —`}
-                </option>
-                {filteredArticulos.map(a => (
-                  <option key={a.id} value={a.id}>
-                    {a.categoria ? `[${a.categoria}] ` : ''}{a.nombre} ({fmt(a.precio)}/{a.unidad})
-                  </option>
-                ))}
-              </select>
+              <div className="relative flex-1 min-w-0">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Buscar artículo por nombre, código o categoría..."
+                  className={inputCls + ' pl-9 pr-8'}
+                  value={searchArt}
+                  onFocus={() => setShowArtList(true)}
+                  onChange={e => { setSearchArt(e.target.value); setShowArtList(true); }}
+                  onKeyDown={e => {
+                    if (e.key === 'Escape') setShowArtList(false);
+                    if (e.key === 'Enter' && filteredArticulos.length === 1) {
+                      e.preventDefault();
+                      addArticuloById(filteredArticulos[0].id);
+                    }
+                  }}
+                />
+                {searchArt && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchArt('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/70"
+                    aria-label="Limpiar búsqueda"
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
               <button
                 type="button"
-                onClick={addArticulo}
-                disabled={!canAddArt}
-                className="flex items-center justify-center gap-1.5 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed flex-shrink-0 transition-all active:scale-95 shadow-sm disabled:shadow-none"
+                onClick={() => setShowArtList(v => !v)}
+                className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all whitespace-nowrap flex-shrink-0 active:scale-95 ${
+                  showArtList
+                    ? 'bg-blue-50 border-blue-200 text-blue-700'
+                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                }`}
               >
-                <Plus size={15} /> Agregar
+                <span>{showArtList ? 'Ocultar' : `Ver (${filteredArticulos.length})`}</span>
+                <ChevronDown size={14} className={`transition-transform duration-200 ${showArtList ? 'rotate-180' : ''}`} />
               </button>
             </div>
+
+            {showArtList && (
+              <div className="w-full max-w-full rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden cot-row-in">
+                <div className="px-3 py-1.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between gap-2 text-[10.5px] font-bold text-slate-500">
+                  <span className="truncate">
+                    {filteredArticulos.length} artículo{filteredArticulos.length !== 1 ? 's' : ''}
+                    {filterCat !== 'todos' ? ` en ${filterCat}` : ''} · clic para agregar
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowArtList(false)}
+                    className="text-slate-400 hover:text-slate-700 flex-shrink-0"
+                  >
+                    Cerrar
+                  </button>
+                </div>
+                {filteredArticulos.length === 0 ? (
+                  <p className="py-6 px-3 text-center text-xs text-slate-400">
+                    No se encontraron artículos con ese filtro.
+                  </p>
+                ) : (
+                  <div className="max-h-60 overflow-y-auto divide-y divide-slate-100">
+                    {filteredArticulos.map(a => {
+                      const inCart = articulos.find(x => x.catalogo_id === a.id);
+                      return (
+                        <button
+                          key={a.id}
+                          type="button"
+                          onClick={() => addArticuloById(a.id)}
+                          className="w-full px-3 py-2.5 flex items-center gap-2.5 text-left hover:bg-blue-50/60 transition-colors group"
+                        >
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-bold text-slate-800 leading-snug line-clamp-2 break-words group-hover:text-blue-700">
+                              {a.nombre}
+                            </p>
+                            <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                              {a.codigo && (
+                                <span className="text-[9.5px] font-mono bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded uppercase">
+                                  {a.codigo}
+                                </span>
+                              )}
+                              {a.categoria && (
+                                <span className="text-[9.5px] font-bold bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded">
+                                  {a.categoria}
+                                </span>
+                              )}
+                              {inCart && (
+                                <span className="text-[9.5px] font-black bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded-full">
+                                  En lista ×{inCart.cantidad}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 flex-shrink-0">
+                            <div className="text-right">
+                              <p className="text-xs font-black text-slate-800 tabular-nums whitespace-nowrap">{fmt(a.precio)}</p>
+                              <p className="text-[10px] text-slate-400 whitespace-nowrap">/{a.unidad || 'pza'}</p>
+                            </div>
+                            <span className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-sm group-hover:bg-blue-700 transition-transform group-active:scale-95">
+                              <Plus size={14} />
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Added articles */}
@@ -1130,53 +1195,106 @@ const CotizacionForm = ({
               <Clock size={13} /> Renta por {totalDias.toFixed(1)} días equivalentes
             </div>
           )}
+          {/* Buscador + lista desplegable acotada para herramientas (1 clic para agregar) */}
           <div className="space-y-2 mb-3.5">
-            <div className="relative">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-              <input
-                type="text"
-                placeholder="Buscar herramienta por nombre..."
-                className={inputCls + ' pl-9 pr-8'}
-                value={searchHer}
-                onChange={e => setSearchHer(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === 'Enter' && canAddHer) {
-                    e.preventDefault();
-                    addHerramienta();
-                  }
-                }}
-              />
-              {searchHer && (
-                <button
-                  type="button"
-                  onClick={() => setSearchHer('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/70"
-                  aria-label="Limpiar búsqueda"
-                >
-                  <X size={12} />
-                </button>
-              )}
-            </div>
             <div className="flex flex-col sm:flex-row gap-2">
-              <select className={inputCls + ' min-w-0 flex-1'} value={selHer} onChange={e => setSelHer(e.target.value)}>
-                <option value="">
-                  {filteredHerramientas.length === 1
-                    ? `Enter para agregar: ${filteredHerramientas[0].nombre}`
-                    : `— ${filteredHerramientas.length} herramientas encontradas —`}
-                </option>
-                {filteredHerramientas.map(h => (
-                  <option key={h.id} value={h.id}>{h.nombre} ({fmt(h.precio_renta_diaria)}/día · {h.unidad || 'pza'})</option>
-                ))}
-              </select>
+              <div className="relative flex-1 min-w-0">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Buscar herramienta por nombre..."
+                  className={inputCls + ' pl-9 pr-8'}
+                  value={searchHer}
+                  onFocus={() => setShowHerList(true)}
+                  onChange={e => { setSearchHer(e.target.value); setShowHerList(true); }}
+                  onKeyDown={e => {
+                    if (e.key === 'Escape') setShowHerList(false);
+                    if (e.key === 'Enter' && filteredHerramientas.length === 1) {
+                      e.preventDefault();
+                      addHerramientaById(filteredHerramientas[0].id);
+                    }
+                  }}
+                />
+                {searchHer && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchHer('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/70"
+                    aria-label="Limpiar búsqueda"
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
               <button
                 type="button"
-                onClick={addHerramienta}
-                disabled={!canAddHer}
-                className="flex items-center justify-center gap-1.5 px-4 py-2 bg-amber-600 text-white rounded-xl text-sm font-bold hover:bg-amber-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed flex-shrink-0 transition-all active:scale-95 shadow-sm disabled:shadow-none"
+                onClick={() => setShowHerList(v => !v)}
+                className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all whitespace-nowrap flex-shrink-0 active:scale-95 ${
+                  showHerList
+                    ? 'bg-amber-50 border-amber-200 text-amber-700'
+                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                }`}
               >
-                <Plus size={15} /> Agregar
+                <span>{showHerList ? 'Ocultar' : `Ver (${filteredHerramientas.length})`}</span>
+                <ChevronDown size={14} className={`transition-transform duration-200 ${showHerList ? 'rotate-180' : ''}`} />
               </button>
             </div>
+
+            {showHerList && (
+              <div className="w-full max-w-full rounded-xl border border-amber-200/80 bg-white shadow-sm overflow-hidden cot-row-in">
+                <div className="px-3 py-1.5 bg-amber-50/60 border-b border-amber-100 flex items-center justify-between gap-2 text-[10.5px] font-bold text-amber-700">
+                  <span className="truncate">
+                    {filteredHerramientas.length} herramienta{filteredHerramientas.length !== 1 ? 's' : ''} · clic para agregar
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowHerList(false)}
+                    className="text-amber-600/70 hover:text-amber-900 flex-shrink-0"
+                  >
+                    Cerrar
+                  </button>
+                </div>
+                {filteredHerramientas.length === 0 ? (
+                  <p className="py-5 px-3 text-center text-xs text-slate-400">
+                    No se encontraron herramientas.
+                  </p>
+                ) : (
+                  <div className="max-h-56 overflow-y-auto divide-y divide-slate-100">
+                    {filteredHerramientas.map(h => {
+                      const inCart = herramientas.find(x => x.catalogo_id === h.id);
+                      return (
+                        <button
+                          key={h.id}
+                          type="button"
+                          onClick={() => addHerramientaById(h.id)}
+                          className="w-full px-3 py-2.5 flex items-center gap-2.5 text-left hover:bg-amber-50/60 transition-colors group"
+                        >
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-bold text-slate-800 leading-snug line-clamp-2 break-words group-hover:text-amber-700">
+                              {h.nombre}
+                            </p>
+                            {inCart && (
+                              <span className="inline-block mt-1 text-[9.5px] font-black bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full">
+                                En lista ×{inCart.cantidad}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 flex-shrink-0">
+                            <div className="text-right">
+                              <p className="text-xs font-black text-slate-800 tabular-nums whitespace-nowrap">{fmt(h.precio_renta_diaria)}</p>
+                              <p className="text-[10px] text-slate-400 whitespace-nowrap">/día · {h.unidad || 'pza'}</p>
+                            </div>
+                            <span className="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center shadow-sm group-hover:bg-amber-600 transition-transform group-active:scale-95">
+                              <Plus size={14} />
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
           {herramientas.length > 0 ? (
             <div className="space-y-2">
