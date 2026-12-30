@@ -1427,28 +1427,56 @@ const AdminDashboard = ({ currentUser, onGoToPortal, onLogout, onImpersonate }) 
     return () => clearInterval(interval);
   }, []);
 
-  const navItems = [
-    { id: 'resumen',       label: 'Resumen',             icon: <BarChart3 size={17} />,    color: 'text-sky-400'    },
-    { id: 'cotizaciones',  label: 'Cotizaciones',        icon: <FileText size={17} />,     color: 'text-emerald-400'},
-    { id: 'inventario',    label: 'Inventario',          icon: <Boxes size={17} />,        color: 'text-emerald-400'},
-    { id: 'dictaminacion', label: 'Dictaminación',       icon: <ClipboardList size={17} />,color: 'text-amber-400'  },
-    { id: 'trabajos',      label: 'Trabajos',            icon: <Hammer size={17} />,            color: 'text-orange-400'  },
-    { id: 'gantt',         label: 'Gantt',               icon: <GanttChartSquare size={17} />, color: 'text-teal-400'    },
-    { id: 'tareas',        label: 'Tareas',              icon: <ListChecks size={17} />,        color: 'text-violet-400', badge: badges.tareas   },
-    { id: 'mensajes',      label: 'Mensajes',            icon: <MessageSquare size={17} />,color: 'text-rose-400',   badge: badges.mensajes },
-    { id: 'encuestas',     label: 'Encuestas',           icon: <Star size={17} />,              color: 'text-yellow-400'  },
-    { id: 'anuncios',      label: 'Anuncios / Pop-ups',  icon: <Megaphone size={17} />,         color: 'text-indigo-400'  },
-    { id: 'asistencias',   label: 'Asistencias',         icon: <CalendarCheck size={17} />,     color: 'text-emerald-400' },
-    ...(isAdmin ? [
-      { id: 'formatos',    label: 'Formatos',            icon: <FolderDown size={17} />,        color: 'text-sky-400'     },
-    ] : []),
-    ...(isSuperAdmin ? [
-      { id: 'usuarios', label: 'Gestión de Usuarios', icon: <UserCog size={17} />, color: 'text-purple-400' },
-      { id: 'recuperacion', label: 'Recuperar Cuentas', icon: <RotateCcw size={17} />, color: 'text-amber-400' },
-    ] : []),
-    { id: 'tutoriales',    label: 'Tutoriales / Guías',  icon: <GraduationCap size={17} />,color: 'text-pink-400'   },
-    { id: 'perfil', label: 'Mi Perfil', icon: <User size={17} />, color: 'text-cyan-400' },
+  const navGroups = [
+    {
+      title: 'General',
+      items: [
+        { id: 'resumen',       label: 'Resumen',             icon: <BarChart3 size={17} />,        color: 'text-sky-400'     },
+      ],
+    },
+    {
+      title: 'Operaciones y Proyectos',
+      items: [
+        { id: 'cotizaciones',  label: 'Cotizaciones',        icon: <FileText size={17} />,         color: 'text-emerald-400' },
+        { id: 'trabajos',      label: 'Trabajos',            icon: <Hammer size={17} />,           color: 'text-orange-400'  },
+        { id: 'gantt',         label: 'Cronograma Gantt',    icon: <GanttChartSquare size={17} />, color: 'text-teal-400'    },
+        { id: 'tareas',        label: 'Tareas (Kanban)',     icon: <ListChecks size={17} />,       color: 'text-violet-400', badge: badges.tareas },
+        { id: 'dictaminacion', label: 'Dictaminación',       icon: <ClipboardList size={17} />,    color: 'text-amber-400'   },
+        { id: 'inventario',    label: 'Inventario',          icon: <Boxes size={17} />,            color: 'text-emerald-400' },
+      ],
+    },
+    {
+      title: 'Comunicación',
+      items: [
+        { id: 'mensajes',      label: 'Mensajes',            icon: <MessageSquare size={17} />,    color: 'text-rose-400',   badge: badges.mensajes },
+        { id: 'encuestas',     label: 'Encuestas',           icon: <Star size={17} />,             color: 'text-yellow-400'  },
+        { id: 'anuncios',      label: 'Anuncios / Pop-ups',  icon: <Megaphone size={17} />,        color: 'text-indigo-400'  },
+      ],
+    },
+    {
+      title: 'Recursos y Equipo',
+      items: [
+        { id: 'asistencias',   label: 'Asistencias',         icon: <CalendarCheck size={17} />,    color: 'text-emerald-400' },
+        ...(isAdmin ? [
+          { id: 'formatos',    label: 'Formatos',            icon: <FolderDown size={17} />,       color: 'text-sky-400'     },
+        ] : []),
+        { id: 'tutoriales',    label: 'Tutoriales / Guías',  icon: <GraduationCap size={17} />,    color: 'text-pink-400'    },
+      ],
+    },
+    {
+      title: 'Sistema y Cuenta',
+      items: [
+        ...(isSuperAdmin ? [
+          { id: 'usuarios',      label: 'Gestión de Usuarios', icon: <UserCog size={17} />,        color: 'text-purple-400'  },
+          { id: 'recuperacion',  label: 'Recuperar Cuentas',   icon: <RotateCcw size={17} />,      color: 'text-amber-400'   },
+        ] : []),
+        { id: 'perfil',        label: 'Mi Perfil',           icon: <User size={17} />,             color: 'text-cyan-400'    },
+      ],
+    },
   ];
+
+  const navItems = navGroups.flatMap(g => g.items.map(item => ({ ...item, groupTitle: g.title })));
+  const activeNavItem = navItems.find(n => n.id === activeTab);
 
   const handleNav = (id) => {
     setActiveTab(id);
@@ -1503,56 +1531,67 @@ const AdminDashboard = ({ currentUser, onGoToPortal, onLogout, onImpersonate }) 
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
-          <p className="text-[10px] font-bold text-slate-600 uppercase tracking-widest px-3 pb-2">Módulos</p>
-          {navItems.map(item => {
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => handleNav(item.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all group relative ${
-                  active
-                    ? 'bg-white/10 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-white/5'
-                }`}
-              >
-                {active && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 rounded-r bg-blue-400" />}
-                <span className={`relative flex-shrink-0 transition-colors ${active ? item.color : 'text-slate-500 group-hover:text-slate-300'}`}>
-                  {item.icon}
-                  {item.badge > 0 && (
-                    <span className="absolute -top-1.5 -right-1.5 flex items-center justify-center">
-                      <span className="absolute inline-flex w-full h-full rounded-full bg-red-400 opacity-75 animate-ping" />
-                      <span className="relative flex items-center justify-center bg-red-500 text-white text-[9px] font-black rounded-full min-w-[16px] h-4 px-1 leading-none">
-                        {item.badge > 99 ? '99+' : item.badge}
-                      </span>
+        <nav className="flex-1 px-3 py-3 space-y-4 overflow-y-auto dark-scrollbar">
+          {navGroups.map(group => (
+            <div key={group.title} className="space-y-0.5">
+              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-3 pb-1.5">
+                {group.title}
+              </p>
+              {group.items.map(item => {
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => handleNav(item.id)}
+                    className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-semibold transition-all group relative ${
+                      active
+                        ? 'bg-gradient-to-r from-blue-600/20 to-white/5 text-white shadow-sm ring-1 ring-white/10'
+                        : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    {active && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-r bg-blue-400" />}
+                    <span className={`relative flex-shrink-0 transition-colors ${active ? item.color : 'text-slate-500 group-hover:text-slate-300'}`}>
+                      {item.icon}
+                      {item.badge > 0 && (
+                        <span className="absolute -top-1.5 -right-1.5 flex items-center justify-center">
+                          <span className="absolute inline-flex w-full h-full rounded-full bg-red-400 opacity-75 animate-ping" />
+                          <span className="relative flex items-center justify-center bg-red-500 text-white text-[9px] font-black rounded-full min-w-[16px] h-4 px-1 leading-none">
+                            {item.badge > 99 ? '99+' : item.badge}
+                          </span>
+                        </span>
+                      )}
                     </span>
-                  )}
-                </span>
-                <span className="flex-1 text-left">{item.label}</span>
-                {active && <span className="w-1.5 h-1.5 rounded-full bg-blue-400 flex-shrink-0" />}
-              </button>
-            );
-          })}
-
-          <div className="pt-3 mt-1 border-t border-white/5 space-y-1">
-            <button onClick={() => window.open('/asistencia', '_blank')} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10 transition-all text-sm font-semibold">
-              <Clock size={16} />
-              <span className="flex-1 text-left">Checador (Kiosco)</span>
-              <ChevronRight size={13} />
-            </button>
-            <button onClick={onGoToPortal} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-500 hover:text-slate-200 hover:bg-white/5 transition-all text-sm font-semibold">
-              <Home size={16} />
-              <span className="flex-1 text-left">Ver Portal</span>
-              <ChevronRight size={13} />
-            </button>
-          </div>
+                    <span className="flex-1 text-left truncate">{item.label}</span>
+                    {active && <span className="w-1.5 h-1.5 rounded-full bg-blue-400 flex-shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
-        {/* Logout */}
-        <div className="px-3 pb-5">
-          <button onClick={onLogout} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-500/80 hover:bg-red-500/10 hover:text-red-400 transition-all text-sm font-semibold group">
-            <LogOut size={16} className="group-hover:translate-x-0.5 transition-transform" />
+        {/* Accesos rápidos y Cerrar sesión */}
+        <div className="px-3 pt-2.5 pb-4 border-t border-white/5 bg-slate-950/95 space-y-1">
+          <div className="grid grid-cols-2 gap-1.5 pb-1">
+            <button
+              onClick={() => window.open('/asistencia', '_blank')}
+              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-emerald-500/10 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/15 border border-emerald-500/15 transition-all text-xs font-bold"
+              title="Abrir Checador en nueva pestaña"
+            >
+              <Clock size={14} />
+              <span>Checador</span>
+            </button>
+            <button
+              onClick={onGoToPortal}
+              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-white/[0.04] text-slate-300 hover:text-white hover:bg-white/10 border border-white/5 transition-all text-xs font-bold"
+              title="Volver al portal público"
+            >
+              <Home size={14} />
+              <span>Ver Portal</span>
+            </button>
+          </div>
+          <button onClick={onLogout} className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-red-400/85 hover:bg-red-500/10 hover:text-red-400 transition-all text-[13px] font-semibold group">
+            <LogOut size={15} className="group-hover:translate-x-0.5 transition-transform" />
             Cerrar sesión
           </button>
         </div>
@@ -1584,15 +1623,21 @@ const AdminDashboard = ({ currentUser, onGoToPortal, onLogout, onImpersonate }) 
       {/* Main content */}
       <main className="md:ml-64 pt-14 md:pt-0 min-h-screen">
         {/* Top bar (desktop) */}
-        <div className="hidden md:flex items-center gap-4 px-8 py-4 bg-white border-b border-slate-100 sticky top-0 z-20 shadow-sm">
-          <div className="flex items-center gap-2 text-sm text-slate-400 font-medium">
-            <span className="text-slate-700 font-bold">
-              {navItems.find(n => n.id === activeTab)?.label ?? 'Resumen'}
+        <div className="hidden md:flex items-center gap-4 px-8 py-3.5 bg-white/95 backdrop-blur-md border-b border-slate-200/70 sticky top-0 z-20">
+          <div className="flex items-center gap-2 text-xs text-slate-400 font-semibold">
+            {activeNavItem?.groupTitle && (
+              <>
+                <span className="uppercase tracking-wider text-[11px] text-slate-400">{activeNavItem.groupTitle}</span>
+                <ChevronRight size={13} className="text-slate-300" />
+              </>
+            )}
+            <span className="text-sm text-slate-800 font-extrabold">
+              {activeNavItem?.label ?? 'Resumen'}
             </span>
           </div>
           <div className="ml-auto flex items-center gap-3">
-            <div className="flex items-center gap-2 text-sm">
-              <div className={`w-7 h-7 rounded-full flex items-center justify-center text-white font-black text-xs overflow-hidden ${avatarBg}`}>
+            <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-100 text-sm">
+              <div className={`w-7 h-7 rounded-full flex items-center justify-center text-white font-black text-xs overflow-hidden shadow-sm ${avatarBg}`}>
                 {currentUser.avatar_url ? (
                   <img src={currentUser.avatar_url} alt="Avatar" className="w-full h-full object-cover" onError={(e) => { e.target.style.display='none'; e.target.nextSibling.style.display='block'; }} />
                 ) : null}
@@ -1600,8 +1645,8 @@ const AdminDashboard = ({ currentUser, onGoToPortal, onLogout, onImpersonate }) 
                   {currentUser.name?.charAt(0)?.toUpperCase()}
                 </span>
               </div>
-              <span className="text-slate-600 font-semibold">{currentUser.name}</span>
-              <span className={`text-[10px] font-bold uppercase tracking-wide ${rolColor}`}>{rolLabel}</span>
+              <span className="text-slate-700 font-bold text-xs">{currentUser.name}</span>
+              <span className={`text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white border border-slate-200/70 ${rolColor}`}>{rolLabel}</span>
             </div>
           </div>
         </div>

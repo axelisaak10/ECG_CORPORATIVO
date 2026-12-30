@@ -34,24 +34,26 @@ const fmtDateShort = (d) => d ? new Date(d + 'T00:00:00').toLocaleDateString('es
 
 function computeTimeline(tareas) {
   if (!tareas.length) return null;
+  const DAY = 86400000;
   const starts = tareas.map(t => parseDate(t.fecha_inicio).getTime());
-  const ends   = tareas.map(t => parseDate(t.fecha_fin).getTime());
-  const min = Math.min(...starts), max = Math.max(...ends);
-  return { min, max, total: Math.max(max - min, 86400000) };
+  const ends   = tareas.map(t => parseDate(t.fecha_fin).getTime() + DAY);
+  const min = Math.min(...starts);
+  const max = Math.max(...ends);
+  return { min, max, total: Math.max(max - min, DAY) };
 }
 
 function getMonthCols(tl) {
-  const { min, max } = tl;
+  const { min, max, total } = tl;
   const months = [];
   let cur = new Date(new Date(min).getFullYear(), new Date(min).getMonth(), 1);
-  while (cur.getTime() <= max) {
+  while (cur.getTime() < max) {
     const s = Math.max(cur.getTime(), min);
     const next = new Date(cur.getFullYear(), cur.getMonth() + 1, 1);
-    const e = Math.min(next.getTime(), max + 86400000);
+    const e = Math.min(next.getTime(), max);
     months.push({
       label: cur.toLocaleDateString('es-MX', { month: 'short', year: '2-digit' }),
-      left:  ((s - min) / tl.total) * 100,
-      width: ((e - s) / tl.total) * 100,
+      left:  ((s - min) / total) * 100,
+      width: ((e - s) / total) * 100,
     });
     cur = next;
   }
@@ -59,17 +61,24 @@ function getMonthCols(tl) {
 }
 
 function barProps(t, tl) {
+  const DAY = 86400000;
   const s = parseDate(t.fecha_inicio).getTime();
-  const e = parseDate(t.fecha_fin).getTime();
+  const e = Math.max(parseDate(t.fecha_fin).getTime() + DAY, s + DAY);
+  const leftPct  = Math.max(0, ((s - tl.min) / tl.total) * 100);
+  const widthPct = Math.min(100 - leftPct, Math.max(1.5, ((e - s) / tl.total) * 100));
   return {
-    left:  `${((s - tl.min) / tl.total) * 100}%`,
-    width: `${((e - s) / tl.total) * 100}%`,
+    left:  `${leftPct}%`,
+    width: `${widthPct}%`,
   };
 }
 
 // ── Gantt solo lectura ────────────────────────────────────────────────────────
 const GanttReadOnly = ({ tareas }) => {
-  const sorted = [...tareas].sort((a, b) => a.orden - b.orden || a.fecha_inicio.localeCompare(b.fecha_inicio));
+  const sorted = [...tareas].sort((a, b) =>
+    a.fecha_inicio.localeCompare(b.fecha_inicio) ||
+    a.fecha_fin.localeCompare(b.fecha_fin) ||
+    (a.orden ?? 0) - (b.orden ?? 0)
+  );
   const tl = computeTimeline(sorted);
   if (!tl) return null;
   const months = getMonthCols(tl);
