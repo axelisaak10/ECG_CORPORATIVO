@@ -796,11 +796,21 @@ export async function apiAdminDeleteAsistencia(id) {
 }
 
 // ── Inventario & Trazabilidad ──────────────────────────────────────────────
+async function parseInventarioResponse(res, fallbackMsg) {
+  const text = await res.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    throw new Error(`${fallbackMsg} (HTTP ${res.status}): ${text.slice(0, 120)}`);
+  }
+  if (!res.ok) throw new Error(data.error || `${fallbackMsg} (HTTP ${res.status}).`);
+  return data;
+}
+
 export async function apiGetInventario(resource = 'all') {
   const res = await fetch(`${BASE_URL}/api/inventario?r=${resource}`, { headers: authHeaders(false) });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Error al obtener datos de inventario.');
-  return data;
+  return parseInventarioResponse(res, 'Error al obtener datos de inventario');
 }
 
 export async function apiCreateInventarioItem(resource, itemData) {
@@ -809,9 +819,7 @@ export async function apiCreateInventarioItem(resource, itemData) {
     headers: authHeaders(),
     body: JSON.stringify(itemData),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Error al guardar en inventario.');
-  return data;
+  return parseInventarioResponse(res, 'Error al guardar en inventario');
 }
 
 export async function apiUpdateInventarioItem(resource, id, itemData) {
@@ -820,9 +828,7 @@ export async function apiUpdateInventarioItem(resource, id, itemData) {
     headers: authHeaders(),
     body: JSON.stringify(itemData),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Error al actualizar en inventario.');
-  return data;
+  return parseInventarioResponse(res, 'Error al actualizar en inventario');
 }
 
 export async function apiDeleteInventarioItem(resource, id) {
@@ -830,7 +836,5 @@ export async function apiDeleteInventarioItem(resource, id) {
     method: 'DELETE',
     headers: authHeaders(false),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Error al eliminar registro de inventario.');
-  return data;
+  return parseInventarioResponse(res, 'Error al eliminar registro de inventario');
 }
