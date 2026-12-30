@@ -60,30 +60,32 @@ const TareaCard = ({ tarea, isDragging, canEditState, locked, onOpen, onDragStar
       onTouchMove={movable ? onTouchMove : undefined}
       onTouchEnd={movable ? onTouchEnd : undefined}
       onClick={() => onOpen(tarea)}
-      className={`bg-white rounded-xl border p-4 shadow-sm cursor-pointer hover:shadow-md transition-all select-none touch-none
+      className={`bg-white rounded-xl border p-3 shadow-sm cursor-pointer hover:shadow-md transition-all select-none touch-none min-w-0
         ${isDragging ? 'opacity-40 scale-95' : ''}
         ${vencida ? 'opacity-60 border-red-200 bg-red-50/30' : locked ? 'border-slate-200 bg-slate-50/60 opacity-75' : 'border-slate-100'}`}
     >
-      <div className="flex items-start justify-between gap-2 mb-2">
-        <span className="text-sm font-bold text-slate-800 line-clamp-2 flex-1">{tarea.titulo}</span>
-        <div className="flex flex-col items-end gap-1">
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 whitespace-nowrap"
+      <div className="flex items-start justify-between gap-1.5 mb-1.5 min-w-0">
+        <span className="text-[12.5px] font-bold text-slate-800 leading-snug line-clamp-2 break-words flex-1 min-w-0">{tarea.titulo}</span>
+        <div className="flex flex-col items-end gap-0.5 flex-shrink-0">
+          <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded-full whitespace-nowrap"
             style={{ color: prio.color, background: prio.bg }}>{prio.label}</span>
-          {vencida && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-red-100 text-red-500 flex items-center gap-0.5 whitespace-nowrap"><Lock size={8} /> Vencido</span>}
-          {locked && !vencida && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-400 flex items-center gap-0.5 whitespace-nowrap"><Lock size={8} /> Sin acceso</span>}
+          {vencida && <span className="text-[8.5px] font-bold px-1.5 py-0.5 rounded-full bg-red-100 text-red-500 flex items-center gap-0.5 whitespace-nowrap"><Lock size={8} /> Vencido</span>}
+          {locked && !vencida && <span className="text-[8.5px] font-bold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-400 flex items-center gap-0.5 whitespace-nowrap"><Lock size={8} /> Sin acceso</span>}
         </div>
       </div>
       {tarea.cliente && (
-        <div className="text-[11px] font-medium text-blue-600 mb-1 flex items-center gap-1">
-          <span className="font-bold text-[10px] uppercase text-blue-400">Cliente:</span> {tarea.cliente}
+        <div className="text-[10.5px] font-medium text-blue-600 mb-1 truncate">
+          <span className="font-bold text-[9.5px] uppercase text-blue-400">Cliente:</span> {tarea.cliente}
         </div>
       )}
-      <p className="text-xs text-slate-400 line-clamp-2 mb-3 leading-relaxed">{tarea.descripcion}</p>
-      <div className="flex items-center justify-between">
-        <span className="text-[10px] bg-slate-100 text-slate-500 font-semibold px-2 py-0.5 rounded">{tarea.grupo}</span>
+      {tarea.descripcion && (
+        <p className="text-[11px] text-slate-400 line-clamp-2 mb-2.5 leading-snug break-words">{tarea.descripcion}</p>
+      )}
+      <div className="flex items-center justify-between gap-1 flex-wrap">
+        <span className="text-[9.5px] bg-slate-100 text-slate-500 font-semibold px-1.5 py-0.5 rounded truncate max-w-[110px]">{tarea.grupo}</span>
         {tarea.fecha_limite && (
-          <span className={`flex items-center gap-1 text-[10px] ${vencida ? 'text-red-400 font-semibold' : 'text-slate-400'}`}>
-            <Clock size={10} /> {fmtDate(tarea.fecha_limite)}
+          <span className={`flex items-center gap-0.5 text-[9.5px] whitespace-nowrap ${vencida ? 'text-red-400 font-semibold' : 'text-slate-400'}`}>
+            <Clock size={9} /> {fmtDate(tarea.fecha_limite)}
           </span>
         )}
       </div>
@@ -357,27 +359,31 @@ const TareasSection = ({ currentUser }) => {
         </div>
       ) : (
         <>
-          {/* ── KANBAN ── */}
+          {/* ── KANBAN (se adapta al ancho de pantalla sin scroll horizontal) ── */}
           {viewMode === 'kanban' && (
-            <div className="flex gap-4 overflow-x-auto pb-4 min-h-[60vh]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 pb-4 items-start">
               {KANBAN_COLS.map(col => {
                 const colTareas = forCol(col.value);
                 const isOver = dragOverCol === col.value;
                 return (
                   <div key={col.value}
                     data-col={col.value}
-                    className={`flex-shrink-0 min-w-[260px] max-w-[280px] rounded-2xl p-3 transition-all ${isOver ? 'ring-2 ring-blue-400 bg-blue-50/50' : 'bg-slate-100/60'}`}
+                    className={`min-w-0 rounded-2xl p-2.5 transition-all border ${
+                      isOver
+                        ? 'ring-2 ring-blue-400 bg-blue-50/60 border-blue-200'
+                        : 'bg-slate-100/70 border-slate-200/50'
+                    }`}
                     onDragOver={e => onDragOver(e, col.value)}
                     onDrop={() => onDrop(col.value)}
                   >
-                    <div className="flex items-center justify-between mb-3 px-1">
-                      <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-between mb-2.5 px-1 gap-1.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
                         <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: col.color }} />
-                        <span className="text-xs font-extrabold text-slate-700">{col.label}</span>
+                        <span className="text-[12px] font-extrabold text-slate-700 truncate">{col.label}</span>
                       </div>
-                      <span className="text-xs bg-white text-slate-500 font-bold px-2 py-0.5 rounded-full shadow-sm border border-slate-100">{colTareas.length}</span>
+                      <span className="text-[11px] bg-white text-slate-600 font-bold px-2 py-0.5 rounded-full shadow-sm border border-slate-100 flex-shrink-0 tabular-nums">{colTareas.length}</span>
                     </div>
-                    <div className="space-y-2.5">
+                    <div className="space-y-2 min-h-[72px]">
                       {colTareas.map(tarea => (
                         <TareaCard key={tarea.id} tarea={tarea}
                           isDragging={draggingId === tarea.id}
@@ -392,7 +398,9 @@ const TareasSection = ({ currentUser }) => {
                         />
                       ))}
                       {colTareas.length === 0 && (
-                        <div className="text-center py-8 text-slate-300 text-xs font-medium">Sin tareas</div>
+                        <div className="flex items-center justify-center py-6 px-2 rounded-xl border border-dashed border-slate-200/80 text-slate-300 text-[11px] font-medium">
+                          Sin tareas
+                        </div>
                       )}
                     </div>
                   </div>

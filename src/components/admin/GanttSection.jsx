@@ -440,14 +440,14 @@ const TareaModal = ({ initial, proyectoColor, proyectoNombre, usuarios, areasExi
 };
 
 // ── Fila de tarea dentro del Gantt ────────────────────────────────────────────
-const GanttRow = ({ t, idx, timeline, months, weekTicks, todayPct, isAdmin, onEdit, onDelete, onToKanban }) => {
+const GanttRow = ({ t, idx, timeline, months, weekTicks, todayPct, fitMode, isAdmin, onEdit, onDelete, onToKanban }) => {
   const bp        = barProps(t, timeline);
   const prio      = getPrioridad(t.prioridad);
   const barColor  = normalizeBarColor(t.color);
   const pct       = Math.max(0, Math.min(100, Number(t.porcentaje) || 0));
   const dias      = durationDays(t);
   const status    = getTaskStatus(t);
-  const showInsideLabel = bp.widthPct >= 14;
+  const showInsideLabel = bp.widthPct >= (fitMode ? 24 : 14);
   const textOnDark = getLuminance(barColor) < 0.52;
 
   return (
@@ -457,55 +457,55 @@ const GanttRow = ({ t, idx, timeline, months, weekTicks, todayPct, isAdmin, onEd
       } hover:bg-blue-50/35`}
     >
       {/* Columna fija de información de tarea */}
-      <div className="w-[300px] sm:w-[320px] flex-shrink-0 px-4 py-3 border-r border-slate-200/80 flex flex-col justify-center gap-1 sticky left-0 z-10 bg-inherit group-hover:bg-blue-50/90 transition-colors">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex items-start gap-2 min-w-0 flex-1">
+      <div className={`${fitMode ? 'w-[190px] sm:w-[220px] lg:w-[260px] px-3 py-2.5' : 'w-[280px] sm:w-[300px] px-4 py-3 sticky left-0 z-10'} flex-shrink-0 border-r border-slate-200/80 flex flex-col justify-center gap-0.5 bg-inherit group-hover:bg-blue-50/90 transition-colors`}>
+        <div className="flex items-start justify-between gap-1.5">
+          <div className="flex items-start gap-1.5 min-w-0 flex-1">
             <span
-              className="w-2.5 h-2.5 rounded-full flex-shrink-0 mt-1.5 ring-2 ring-white shadow-sm"
+              className="w-2 h-2 rounded-full flex-shrink-0 mt-1.5 ring-2 ring-white shadow-sm"
               style={{ background: barColor }}
             />
             <p
-              className="text-[13px] font-bold text-slate-800 leading-snug line-clamp-2"
+              className="text-[12px] font-bold text-slate-800 leading-snug line-clamp-2"
               title={t.nombre}
             >
               {t.nombre}
             </p>
           </div>
           <span
-            className="text-[10px] font-extrabold px-2 py-0.5 rounded-full flex-shrink-0 border leading-tight"
+            className="text-[9.5px] font-extrabold px-1.5 py-0.5 rounded-full flex-shrink-0 border leading-tight"
             style={{ background: prio.bg, color: prio.color, borderColor: prio.border }}
           >
             {prio.label}
           </span>
         </div>
 
-        <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 pl-4 text-[11px] text-slate-500">
+        <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 pl-3.5 text-[10.5px] text-slate-500">
           {t.responsable && (
-            <span className="inline-flex items-center gap-1 truncate max-w-[140px]" title={t.responsable}>
-              <User size={11} className="text-slate-400 flex-shrink-0" />
+            <span className="inline-flex items-center gap-1 truncate max-w-[125px]" title={t.responsable}>
+              <User size={10} className="text-slate-400 flex-shrink-0" />
               <span className="truncate font-medium">{t.responsable}</span>
             </span>
           )}
           {t.area && (
-            <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 font-semibold text-[10px]">
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold text-[9.5px]">
               {t.area}
             </span>
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-2 pl-4 text-[10px] text-slate-400 font-medium tabular-nums">
-          <span className="inline-flex items-center gap-1">
-            <Calendar size={10} className="text-slate-400" />
-            {fmtDateShort(t.fecha_inicio)} → {fmtDateFull(t.fecha_fin)}
+        <div className="flex items-center justify-between gap-1.5 pl-3.5 text-[9.5px] text-slate-400 font-medium tabular-nums">
+          <span className="inline-flex items-center gap-1 truncate">
+            <Calendar size={9} className="text-slate-400 flex-shrink-0" />
+            {fmtDateShort(t.fecha_inicio)} → {fitMode ? fmtDateShort(t.fecha_fin) : fmtDateFull(t.fecha_fin)}
           </span>
-          <span className="font-bold text-slate-500 bg-slate-100/80 px-1.5 py-0.5 rounded">
+          <span className="font-bold text-slate-500 bg-slate-100/80 px-1 py-0.5 rounded flex-shrink-0">
             {dias}d
           </span>
         </div>
       </div>
 
       {/* Área de la línea de tiempo */}
-      <div className="flex-1 relative min-h-[78px] flex items-center">
+      <div className={`flex-1 relative ${fitMode ? 'min-h-[64px]' : 'min-h-[76px]'} flex items-center`}>
         {/* Guías de mes */}
         {months.map((m) => (
           <div
@@ -590,7 +590,7 @@ const GanttRow = ({ t, idx, timeline, months, weekTicks, todayPct, isAdmin, onEd
       </div>
 
       {/* Columna de progreso + estado */}
-      <div className="w-[92px] flex-shrink-0 px-2.5 py-2 border-l border-slate-200/80 flex flex-col items-center justify-center gap-1">
+      <div className={`${fitMode ? 'w-[68px] sm:w-[76px] px-1.5' : 'w-[92px] px-2.5'} flex-shrink-0 py-2 border-l border-slate-200/80 flex flex-col items-center justify-center gap-1`}>
         <span className="text-xs font-black tabular-nums" style={{ color: pct > 0 ? barColor : '#64748b' }}>
           {pct}%
         </span>
@@ -600,36 +600,36 @@ const GanttRow = ({ t, idx, timeline, months, weekTicks, todayPct, isAdmin, onEd
             style={{ width: `${pct}%`, backgroundColor: barColor }}
           />
         </div>
-        <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full border leading-none whitespace-nowrap ${status.cls}`}>
-          {status.label}
+        <span className={`text-[8.5px] font-bold px-1.5 py-0.5 rounded-full border leading-none whitespace-nowrap ${status.cls}`}>
+          {fitMode && status.label === 'En progreso' ? 'Activa' : status.label}
         </span>
       </div>
 
       {/* Columna dedicada de acciones (no tapa barras ni se corta al hacer scroll) */}
       {isAdmin && (
-        <div className="w-[100px] flex-shrink-0 px-2 py-2 border-l border-slate-100 flex items-center justify-center gap-1">
+        <div className={`${fitMode ? 'w-[68px] sm:w-[82px] px-1 gap-0.5' : 'w-[100px] px-2 gap-1'} flex-shrink-0 py-2 border-l border-slate-100 flex items-center justify-center flex-wrap`}>
           {onToKanban && (
             <button
               onClick={() => onToKanban(t)}
               title="Enviar al tablero Kanban"
-              className="w-7 h-7 rounded-lg border border-transparent text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 hover:border-emerald-200 flex items-center justify-center transition-all"
+              className="w-6 h-6 rounded-md border border-transparent text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 hover:border-emerald-200 flex items-center justify-center transition-all"
             >
-              <ClipboardList size={13} />
+              <ClipboardList size={12} />
             </button>
           )}
           <button
             onClick={() => onEdit(t)}
             title="Editar actividad"
-            className="w-7 h-7 rounded-lg border border-transparent text-slate-400 hover:text-blue-600 hover:bg-blue-50 hover:border-blue-200 flex items-center justify-center transition-all"
+            className="w-6 h-6 rounded-md border border-transparent text-slate-400 hover:text-blue-600 hover:bg-blue-50 hover:border-blue-200 flex items-center justify-center transition-all"
           >
-            <Edit2 size={13} />
+            <Edit2 size={12} />
           </button>
           <button
             onClick={() => onDelete(t.id)}
             title="Eliminar actividad"
-            className="w-7 h-7 rounded-lg border border-transparent text-slate-400 hover:text-red-600 hover:bg-red-50 hover:border-red-200 flex items-center justify-center transition-all"
+            className="w-6 h-6 rounded-md border border-transparent text-slate-400 hover:text-red-600 hover:bg-red-50 hover:border-red-200 flex items-center justify-center transition-all"
           >
-            <Trash2 size={13} />
+            <Trash2 size={12} />
           </button>
         </div>
       )}
@@ -638,7 +638,7 @@ const GanttRow = ({ t, idx, timeline, months, weekTicks, todayPct, isAdmin, onEd
 };
 
 // ── Gráfica Gantt ─────────────────────────────────────────────────────────────
-const GanttChart = ({ tareas, sortBy, isAdmin, onEdit, onDelete, onToKanban }) => {
+const GanttChart = ({ tareas, sortBy, fitMode, isAdmin, onEdit, onDelete, onToKanban }) => {
   const timeline = useMemo(() => computeTimeline(tareas), [tareas]);
 
   const sorted = useMemo(() => {
@@ -689,28 +689,28 @@ const GanttChart = ({ tareas, sortBy, isAdmin, onEdit, onDelete, onToKanban }) =
   const months    = getMonthCols(timeline);
   const weekTicks = getWeekTicks(timeline);
   const todayPct  = getTodayPct(timeline);
-  const minChartWidth = Math.max(940, Math.min(1800, 520 + timeline.totalDays * 14));
+  const minChartWidth = fitMode ? 0 : Math.max(940, Math.min(1800, 520 + timeline.totalDays * 14));
 
   return (
     <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white">
-      <div style={{ minWidth: minChartWidth }}>
+      <div style={minChartWidth ? { minWidth: minChartWidth } : { width: '100%' }}>
         {/* Encabezado de columnas y escala temporal */}
         <div className="flex bg-slate-50 border-b border-slate-200 sticky top-0 z-20">
-          <div className="w-[300px] sm:w-[320px] flex-shrink-0 px-4 py-3 border-r border-slate-200/80 flex items-center justify-between sticky left-0 z-30 bg-slate-50">
-            <span className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">Actividad</span>
-            <span className="text-[10px] font-bold text-slate-400 tabular-nums">{sorted.length} ítems</span>
+          <div className={`${fitMode ? 'w-[190px] sm:w-[220px] lg:w-[260px] px-3' : 'w-[280px] sm:w-[300px] px-4 sticky left-0 z-30'} flex-shrink-0 py-2.5 border-r border-slate-200/80 flex items-center justify-between bg-slate-50`}>
+            <span className="text-[10.5px] font-extrabold text-slate-500 uppercase tracking-wider">Actividad</span>
+            <span className="text-[10px] font-bold text-slate-400 tabular-nums">{sorted.length}</span>
           </div>
 
-          <div className="flex-1 relative min-h-[50px]">
+          <div className="flex-1 relative min-h-[46px] min-w-[160px]">
             {/* Fila superior: Meses */}
-            <div className="relative h-7 border-b border-slate-200/70">
+            <div className="relative h-6 border-b border-slate-200/70">
               {months.map((m) => (
                 <div
                   key={m.key}
-                  className="absolute top-0 bottom-0 flex items-center border-r border-slate-200/80 last:border-0 px-2.5 overflow-hidden"
+                  className="absolute top-0 bottom-0 flex items-center border-r border-slate-200/80 last:border-0 px-2 overflow-hidden"
                   style={{ left: `${m.left}%`, width: `${m.width}%` }}
                 >
-                  <span className="text-[11px] font-extrabold text-slate-700 capitalize truncate">{m.label}</span>
+                  <span className="text-[10.5px] font-extrabold text-slate-700 capitalize truncate">{m.label}</span>
                 </div>
               ))}
             </div>
@@ -736,13 +736,13 @@ const GanttChart = ({ tareas, sortBy, isAdmin, onEdit, onDelete, onToKanban }) =
             </div>
           </div>
 
-          <div className="w-[92px] flex-shrink-0 px-2 py-3 border-l border-slate-200/80 flex items-center justify-center">
-            <span className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">Avance</span>
+          <div className={`${fitMode ? 'w-[68px] sm:w-[76px] px-1' : 'w-[92px] px-2'} flex-shrink-0 py-2.5 border-l border-slate-200/80 flex items-center justify-center`}>
+            <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">Avance</span>
           </div>
 
           {isAdmin && (
-            <div className="w-[100px] flex-shrink-0 px-2 py-3 border-l border-slate-200/80 flex items-center justify-center">
-              <span className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">Acciones</span>
+            <div className={`${fitMode ? 'w-[68px] sm:w-[82px] px-1' : 'w-[100px] px-2'} flex-shrink-0 py-2.5 border-l border-slate-200/80 flex items-center justify-center`}>
+              <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">{fitMode ? 'Acc.' : 'Acciones'}</span>
             </div>
           )}
         </div>
@@ -771,6 +771,7 @@ const GanttChart = ({ tareas, sortBy, isAdmin, onEdit, onDelete, onToKanban }) =
                 months={months}
                 weekTicks={weekTicks}
                 todayPct={todayPct}
+                fitMode={fitMode}
                 isAdmin={isAdmin}
                 onEdit={onEdit}
                 onDelete={onDelete}
@@ -803,6 +804,7 @@ export default function GanttSection({ currentUser }) {
   const [filterArea,      setFilterArea]      = useState('todas');
   const [filterPrioridad, setFilterPrioridad] = useState('todas');
   const [searchQuery,     setSearchQuery]     = useState('');
+  const [fitMode,         setFitMode]         = useState(true);
 
   const isAdmin = (currentUser?.nivel ?? 0) >= 2;
 
@@ -1173,8 +1175,8 @@ export default function GanttSection({ currentUser }) {
 
               {/* Barra de controles: Orden y filtros */}
               {tareas.length > 0 && (
-                <div className="px-6 py-3.5 border-b border-slate-100 flex flex-wrap items-center gap-2.5 bg-white">
-                  <div className="relative flex-1 min-w-[180px] max-w-xs">
+                <div className="px-4 sm:px-5 py-3 border-b border-slate-100 flex flex-wrap items-center gap-2 bg-white">
+                  <div className="relative flex-1 min-w-[170px]">
                     <Filter size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                     <input
                       value={searchQuery}
@@ -1185,7 +1187,7 @@ export default function GanttSection({ currentUser }) {
                   </div>
 
                   <div className="flex items-center gap-1.5">
-                    <ArrowUpDown size={13} className="text-slate-400" />
+                    <ArrowUpDown size={13} className="text-slate-400 flex-shrink-0" />
                     <select
                       value={sortBy}
                       onChange={e => setSortBy(e.target.value)}
@@ -1213,22 +1215,41 @@ export default function GanttSection({ currentUser }) {
                     onChange={e => setFilterPrioridad(e.target.value)}
                     className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:bg-white focus:border-blue-400 cursor-pointer"
                   >
-                    <option value="todas">Todas las prioridades</option>
+                    <option value="todas">Prioridad: Todas</option>
                     {PRIORIDADES.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
                   </select>
 
-                  {hasActiveFilters && (
-                    <button
-                      onClick={() => { setFilterArea('todas'); setFilterPrioridad('todas'); setSearchQuery(''); }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
-                    >
-                      <RotateCcw size={12} /> Limpiar
-                    </button>
-                  )}
-
-                  <span className="ml-auto text-[11px] font-semibold text-slate-400 tabular-nums">
-                    Mostrando {tareasFiltradas.length} de {tareas.length}
-                  </span>
+                  <div className="flex items-center gap-2 ml-auto">
+                    <div className="inline-flex bg-slate-100 rounded-lg p-0.5 text-[11px] font-bold">
+                      <button
+                        type="button"
+                        onClick={() => setFitMode(true)}
+                        title="Ajustar toda la gráfica al ancho de pantalla"
+                        className={`px-2 py-1 rounded-md transition-all whitespace-nowrap ${fitMode ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                      >
+                        Ajustar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFitMode(false)}
+                        title="Expandir línea de tiempo con mayor detalle"
+                        className={`px-2 py-1 rounded-md transition-all whitespace-nowrap ${!fitMode ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                      >
+                        Expandir
+                      </button>
+                    </div>
+                    {hasActiveFilters && (
+                      <button
+                        onClick={() => { setFilterArea('todas'); setFilterPrioridad('todas'); setSearchQuery(''); }}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
+                      >
+                        <RotateCcw size={12} /> Limpiar
+                      </button>
+                    )}
+                    <span className="text-[11px] font-semibold text-slate-400 tabular-nums whitespace-nowrap">
+                      {tareasFiltradas.length}/{tareas.length}
+                    </span>
+                  </div>
                 </div>
               )}
 
@@ -1260,6 +1281,7 @@ export default function GanttSection({ currentUser }) {
                   <GanttChart
                     tareas={tareasFiltradas}
                     sortBy={sortBy}
+                    fitMode={fitMode}
                     isAdmin={isAdmin}
                     onEdit={t => setTareaModal(t)}
                     onDelete={id => setConfirmDel({ type: 'tarea', id })}

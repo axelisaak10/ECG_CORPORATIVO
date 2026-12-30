@@ -991,36 +991,36 @@ const GestionUsuariosSection = ({ currentUser, onImpersonate }) => {
     <div>
       {changePwdUser && <ChangePasswordModal user={changePwdUser} onClose={() => setChangePwdUser(null)} />}
 
-      <div className="mb-8">
-        <h1 className="text-2xl font-black text-slate-900 tracking-tight">Gestión de Usuarios</h1>
+      <div className="mb-5">
+        <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Gestión de Usuarios</h1>
         <p className="text-slate-500 mt-0.5 text-sm">Administra roles y accesos de todos los usuarios</p>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm">
-        <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
-          <h2 className="text-lg font-extrabold text-slate-800">Usuarios del Sistema</h2>
-          <span className="text-xs bg-purple-100 text-purple-700 font-bold px-3 py-1 rounded-full">{users.length} total</span>
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+          <h2 className="text-base font-extrabold text-slate-800">Usuarios del Sistema</h2>
+          <span className="text-xs bg-purple-100 text-purple-700 font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap">{users.length} total</span>
         </div>
 
         {loading ? (
-          <div className="py-16 text-center text-slate-400">
+          <div className="py-14 text-center text-slate-400">
             <div className="w-8 h-8 border-2 border-slate-200 border-t-blue-500 rounded-full animate-spin mx-auto mb-3" />
             Cargando usuarios…
           </div>
         ) : users.length === 0 ? (
-          <div className="py-16 text-center">
+          <div className="py-14 text-center">
             <Users size={40} className="text-slate-200 mx-auto mb-3" />
             <p className="text-slate-400 font-medium">No hay usuarios registrados.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="w-full table-auto">
               <thead>
-                <tr className="bg-slate-50">
-                  <th className="px-6 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Nombre</th>
-                  <th className="px-6 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Correo</th>
-                  <th className="px-6 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Nivel / Rol</th>
-                  <th className="px-6 py-3 text-right text-[11px] font-bold text-slate-400 uppercase tracking-wider">Acción</th>
+                <tr className="bg-slate-50 border-b border-slate-100">
+                  <th className="px-3 sm:px-4 py-2.5 text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider">Usuario</th>
+                  <th className="hidden xl:table-cell px-3 py-2.5 text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider">Correo</th>
+                  <th className="px-2 sm:px-3 py-2.5 text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">Rol</th>
+                  <th className="px-3 sm:px-4 py-2.5 text-right text-[10.5px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
@@ -1028,24 +1028,33 @@ const GestionUsuariosSection = ({ currentUser, onImpersonate }) => {
                   const isSelf = user.id === currentUser.id;
                   const nv = NIVEL_LABELS[user.nivel] ?? NIVEL_LABELS[0];
                   return (
-                    <tr key={user.id} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
+                    <tr key={user.id} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="px-3 sm:px-4 py-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
                           <div className="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center flex-shrink-0">
-                            <span className="text-purple-600 font-black text-sm">{user.name?.charAt(0)?.toUpperCase()}</span>
+                            <span className="text-purple-600 font-black text-xs">{user.name?.charAt(0)?.toUpperCase()}</span>
                           </div>
-                          <span className="font-semibold text-slate-800 text-sm">{user.name}</span>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-slate-800 text-sm leading-tight truncate max-w-[180px] sm:max-w-[260px]" title={user.name}>
+                              {user.name}
+                            </p>
+                            <p className="xl:hidden text-[11px] text-slate-400 truncate max-w-[180px] sm:max-w-[260px]" title={user.email}>
+                              {user.email}
+                            </p>
+                          </div>
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-sm text-slate-500 font-medium">{user.email}</td>
-                      <td className="px-6 py-4">
+                      <td className="hidden xl:table-cell px-3 py-3 text-xs sm:text-sm text-slate-500 font-medium truncate max-w-[260px]" title={user.email}>
+                        {user.email}
+                      </td>
+                      <td className="px-2 sm:px-3 py-3 whitespace-nowrap">
                         {isSelf ? (
-                          <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${nv.cls}`}>{nv.label} (tú)</span>
+                          <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${nv.cls}`}>{nv.label} (tú)</span>
                         ) : (
                           <select
                             value={user.nivel}
                             onChange={e => handleNivel(user.id, e.target.value)}
-                            className="text-xs font-bold px-2.5 py-1 rounded-full border-0 cursor-pointer focus:outline-none bg-slate-100 text-slate-700"
+                            className="text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-200 cursor-pointer focus:outline-none focus:border-purple-400 bg-slate-50 text-slate-700"
                           >
                             <option value={0}>Usuario</option>
                             <option value={1}>Trabajador</option>
@@ -1054,20 +1063,20 @@ const GestionUsuariosSection = ({ currentUser, onImpersonate }) => {
                           </select>
                         )}
                       </td>
-                      <td className="px-6 py-4 text-right">
+                      <td className="px-3 sm:px-4 py-3 text-right whitespace-nowrap">
                         {isSelf ? (
                           <span className="text-xs text-slate-300 font-medium">—</span>
                         ) : confirmDel === user.id ? (
-                          <div className="flex items-center justify-end gap-2">
-                            <button onClick={() => handleDelete(user.id)} className="text-xs bg-red-600 text-white font-bold px-3 py-1.5 rounded-lg hover:bg-red-700">Confirmar</button>
-                            <button onClick={() => setConfirmDel(null)} className="text-xs bg-slate-100 text-slate-600 font-bold px-3 py-1.5 rounded-lg">Cancelar</button>
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button onClick={() => handleDelete(user.id)} className="text-xs bg-red-600 text-white font-bold px-2.5 py-1 rounded-lg hover:bg-red-700">Confirmar</button>
+                            <button onClick={() => setConfirmDel(null)} className="text-xs bg-slate-100 text-slate-600 font-bold px-2.5 py-1 rounded-lg">No</button>
                           </div>
                         ) : (
-                          <div className="flex items-center justify-end gap-1">
+                          <div className="inline-flex items-center justify-end gap-1">
                             <button
                               onClick={() => setChangePwdUser(user)}
                               title="Cambiar contraseña"
-                              className="p-2 text-slate-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition-all"
+                              className="p-1.5 text-slate-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition-all"
                             >
                               <KeyRound size={15} />
                             </button>
@@ -1075,12 +1084,16 @@ const GestionUsuariosSection = ({ currentUser, onImpersonate }) => {
                               onClick={() => handleImpersonate(user)}
                               disabled={impersonating === user.id}
                               title="Iniciar sesión como este usuario"
-                              className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold text-amber-600 bg-amber-50 hover:bg-amber-100 rounded-lg transition-all disabled:opacity-50"
+                              className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200/60 rounded-lg transition-all disabled:opacity-50"
                             >
                               <LogIn size={13} />
-                              {impersonating === user.id ? 'Entrando…' : 'Iniciar como'}
+                              <span className="hidden xl:inline">{impersonating === user.id ? 'Entrando…' : 'Iniciar como'}</span>
                             </button>
-                            <button onClick={() => setConfirmDel(user.id)} className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all">
+                            <button
+                              onClick={() => setConfirmDel(user.id)}
+                              title="Eliminar usuario"
+                              className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all"
+                            >
                               <Trash2 size={15} />
                             </button>
                           </div>
@@ -1933,7 +1946,7 @@ const AdminDashboard = ({ currentUser, onGoToPortal, onLogout, onImpersonate }) 
         sidebarCollapsed ? 'md:ml-[78px]' : 'md:ml-64'
       }`}>
         {/* Top bar (desktop) */}
-        <div className="hidden md:flex items-center gap-4 px-8 py-3.5 bg-white/95 backdrop-blur-md border-b border-slate-200/70 sticky top-0 z-20">
+        <div className="hidden md:flex items-center gap-4 px-5 lg:px-7 py-3 bg-white/95 backdrop-blur-md border-b border-slate-200/70 sticky top-0 z-20">
           <div className="flex items-center gap-2 text-xs text-slate-400 font-semibold">
             {activeNavItem?.groupTitle && (
               <>
@@ -1961,7 +1974,7 @@ const AdminDashboard = ({ currentUser, onGoToPortal, onLogout, onImpersonate }) 
           </div>
         </div>
 
-        <div className="p-4 md:p-8">
+        <div className="p-3 sm:p-4 lg:p-6">
           {activeTab === 'resumen' && <ResumenSection onNavigate={handleNav} />}
           {activeTab === 'cotizaciones' && (
             <CotizacionesComplexSection currentUser={currentUser} readOnly={!isAdmin} />

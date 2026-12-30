@@ -453,9 +453,9 @@ const PaseCell = ({
   }
 
   return (
-    <div className="flex items-center gap-1.5 flex-wrap">
-      <span className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg border ${colorCls}`}>
-        <Icon size={12} />
+    <div className="flex items-center gap-1 flex-wrap">
+      <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-lg border whitespace-nowrap ${colorCls}`}>
+        <Icon size={11} className="flex-shrink-0" />
         {formatHora12(registro.hora)}
       </span>
       {registro.dispositivo === 'panel-superadmin' && (
@@ -824,27 +824,27 @@ const AsistenciasSection = ({ currentUser }) => {
   const renderEstadoBadge = (estado) => {
     if (estado === 'completo') {
       return (
-        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">
-          <CheckCircle2 size={12} /> Completo
+        <span className="inline-flex items-center gap-1 text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 whitespace-nowrap">
+          <CheckCircle2 size={11} /> Completo
         </span>
       );
     }
     if (estado === 'en_turno') {
       return (
-        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-100 text-blue-700">
-          <Clock size={12} /> En turno
+        <span className="inline-flex items-center gap-1 text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 whitespace-nowrap">
+          <Clock size={11} /> En turno
         </span>
       );
     }
     if (estado === 'solo_salida') {
       return (
-        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700">
-          <AlertCircle size={12} /> Solo salida
+        <span className="inline-flex items-center gap-1 text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 whitespace-nowrap">
+          <AlertCircle size={11} /> Solo salida
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500">
+      <span className="inline-flex items-center gap-1 text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 whitespace-nowrap">
         Sin registro
       </span>
     );
@@ -1025,33 +1025,33 @@ const AsistenciasSection = ({ currentUser }) => {
           </div>
 
           {/* Controles de fecha y filtros */}
-          <div className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm flex flex-col xl:flex-row gap-3 items-stretch xl:items-center">
+          <div className="bg-white rounded-2xl p-3 sm:p-3.5 border border-slate-100 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[auto_1fr_auto_auto] gap-2.5 items-center">
             {/* Selector de fecha con flechas */}
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl p-1 self-start xl:self-auto">
+            <div className="flex items-center justify-between sm:justify-start gap-1 bg-slate-50 border border-slate-200 rounded-xl p-1">
               <button
                 onClick={() => setFechaDia((f) => addDays(f, -1))}
                 title="Día anterior"
-                className="p-2 rounded-lg text-slate-500 hover:bg-white hover:text-slate-800 transition-colors"
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-white hover:text-slate-800 transition-colors"
               >
-                <ChevronLeft size={15} />
+                <ChevronLeft size={14} />
               </button>
               <input
                 type="date"
                 value={fechaDia}
                 onChange={(e) => setFechaDia(e.target.value || hoy)}
-                className="bg-transparent text-xs font-extrabold text-slate-800 px-2 py-1 focus:outline-none"
+                className="bg-transparent text-xs font-extrabold text-slate-800 px-1.5 py-1 focus:outline-none"
               />
               <button
                 onClick={() => setFechaDia((f) => addDays(f, 1))}
                 title="Día siguiente"
-                className="p-2 rounded-lg text-slate-500 hover:bg-white hover:text-slate-800 transition-colors"
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-white hover:text-slate-800 transition-colors"
               >
-                <ChevronRight size={15} />
+                <ChevronRight size={14} />
               </button>
               {fechaDia !== hoy && (
                 <button
                   onClick={() => setFechaDia(hoy)}
-                  className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 transition-colors"
+                  className="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10.5px] font-bold hover:bg-emerald-700 transition-colors"
                 >
                   Hoy
                 </button>
@@ -1059,14 +1059,14 @@ const AsistenciasSection = ({ currentUser }) => {
             </div>
 
             {/* Buscador */}
-            <div className="relative flex-1">
-              <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <div className="relative min-w-0">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar trabajador o administrador..."
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
+                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
               />
             </div>
 
@@ -1074,7 +1074,7 @@ const AsistenciasSection = ({ currentUser }) => {
             <select
               value={rolFilter}
               onChange={(e) => setRolFilter(e.target.value)}
-              className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:border-emerald-400"
+              className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:border-emerald-400"
             >
               <option value="todos">Todos los roles</option>
               <option value="1">Trabajadores</option>
@@ -1086,7 +1086,7 @@ const AsistenciasSection = ({ currentUser }) => {
             <select
               value={estadoFilter}
               onChange={(e) => setEstadoFilter(e.target.value)}
-              className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:border-emerald-400"
+              className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:border-emerald-400"
             >
               <option value="todos">Todos los estados</option>
               <option value="completo">Jornada completa</option>
@@ -1097,14 +1097,14 @@ const AsistenciasSection = ({ currentUser }) => {
 
           {/* Tabla Diaria */}
           <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2">
+            <div className="px-4 sm:px-5 py-3 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2">
-                <Calendar size={16} className="text-emerald-600" />
+                <Calendar size={15} className="text-emerald-600" />
                 <h2 className="font-extrabold text-slate-800 text-sm capitalize">
                   {formatFechaLarga(fechaDia)}
                 </h2>
               </div>
-              <span className="text-xs font-bold text-slate-500 bg-slate-100 px-3 py-1 rounded-full">
+              <span className="text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">
                 {filteredDailyRows.length} persona{filteredDailyRows.length !== 1 ? 's' : ''}
               </span>
             </div>
@@ -1123,13 +1123,13 @@ const AsistenciasSection = ({ currentUser }) => {
                 <table className="w-full">
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-100">
-                      <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Personal</th>
-                      <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Rol</th>
-                      <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Entrada</th>
-                      <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Salida</th>
-                      <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Horas</th>
-                      <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Estado</th>
-                      <th className="px-5 py-3 text-right text-[11px] font-bold text-slate-400 uppercase tracking-wider">Historial</th>
+                      <th className="px-3 sm:px-4 py-2.5 text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider">Personal</th>
+                      <th className="hidden xl:table-cell px-2.5 py-2.5 text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">Rol</th>
+                      <th className="px-2 sm:px-3 py-2.5 text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">Entrada</th>
+                      <th className="px-2 sm:px-3 py-2.5 text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">Salida</th>
+                      <th className="hidden lg:table-cell px-2.5 py-2.5 text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">Horas</th>
+                      <th className="hidden xl:table-cell px-2.5 py-2.5 text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">Estado</th>
+                      <th className="px-3 sm:px-4 py-2.5 text-right text-[10.5px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">Hist.</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-50">
@@ -1137,9 +1137,9 @@ const AsistenciasSection = ({ currentUser }) => {
                       const rb = getRolBadge(persona.nivel);
                       return (
                         <tr key={persona.id} className="hover:bg-slate-50/70 transition-colors">
-                          <td className="px-5 py-3.5">
-                            <div className="flex items-center gap-3">
-                              <div className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center overflow-hidden flex-shrink-0 border border-slate-200">
+                          <td className="px-3 sm:px-4 py-2.5">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center overflow-hidden flex-shrink-0 border border-slate-200">
                                 {persona.foto_url ? (
                                   <img
                                     src={persona.foto_url}
@@ -1154,19 +1154,31 @@ const AsistenciasSection = ({ currentUser }) => {
                                 )}
                               </div>
                               <div className="min-w-0">
-                                <p className="font-bold text-sm text-slate-800 truncate">{persona.nombre}</p>
-                                {persona.correo && (
-                                  <p className="text-[11px] text-slate-400 truncate">{persona.correo}</p>
-                                )}
+                                <p className="font-bold text-[13px] text-slate-800 leading-tight truncate max-w-[160px] sm:max-w-[200px]" title={persona.nombre}>
+                                  {persona.nombre}
+                                </p>
+                                <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                                  <span className={`xl:hidden inline-block text-[9.5px] font-bold px-1.5 py-0.5 rounded-full border leading-none ${rb.cls}`}>
+                                    {rb.label}
+                                  </span>
+                                  <span className="xl:hidden">
+                                    {renderEstadoBadge(estado)}
+                                  </span>
+                                  {persona.correo && (
+                                    <p className="hidden xl:block text-[10.5px] text-slate-400 truncate max-w-[180px]" title={persona.correo}>
+                                      {persona.correo}
+                                    </p>
+                                  )}
+                                </div>
                               </div>
                             </div>
                           </td>
-                          <td className="px-5 py-3.5">
-                            <span className={`inline-block text-[11px] font-bold px-2.5 py-1 rounded-full border ${rb.cls}`}>
+                          <td className="hidden xl:table-cell px-2.5 py-2.5 whitespace-nowrap">
+                            <span className={`inline-block text-[10.5px] font-bold px-2 py-0.5 rounded-full border ${rb.cls}`}>
                               {rb.label}
                             </span>
                           </td>
-                          <td className="px-5 py-3.5">
+                          <td className="px-2 sm:px-3 py-2.5">
                             <PaseCell
                               registro={entrada}
                               tipo="entrada"
@@ -1179,7 +1191,7 @@ const AsistenciasSection = ({ currentUser }) => {
                               deletingId={deletingId}
                             />
                           </td>
-                          <td className="px-5 py-3.5">
+                          <td className="px-2 sm:px-3 py-2.5">
                             <PaseCell
                               registro={salida}
                               tipo="salida"
@@ -1192,21 +1204,23 @@ const AsistenciasSection = ({ currentUser }) => {
                               deletingId={deletingId}
                             />
                           </td>
-                          <td className="px-5 py-3.5 text-xs font-extrabold text-slate-700 font-mono">
+                          <td className="hidden lg:table-cell px-2.5 py-2.5 text-xs font-extrabold text-slate-700 font-mono whitespace-nowrap">
                             {formatDuration(workedMins)}
                           </td>
-                          <td className="px-5 py-3.5">
+                          <td className="hidden xl:table-cell px-2.5 py-2.5 whitespace-nowrap">
                             {renderEstadoBadge(estado)}
                           </td>
-                          <td className="px-5 py-3.5 text-right">
+                          <td className="px-3 sm:px-4 py-2.5 text-right whitespace-nowrap">
                             <button
                               onClick={() => {
                                 setPersonaHistId(String(persona.id));
                                 setSubTab('historial');
                               }}
-                              className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-emerald-700 bg-slate-100 hover:bg-emerald-50 px-3 py-1.5 rounded-lg transition-colors"
+                              title="Ver historial completo"
+                              className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-emerald-700 bg-slate-100 hover:bg-emerald-50 px-2.5 py-1.5 rounded-lg transition-colors"
                             >
-                              <History size={13} /> Ver
+                              <History size={13} />
+                              <span className="hidden lg:inline">Ver</span>
                             </button>
                           </td>
                         </tr>
@@ -1369,13 +1383,13 @@ const AsistenciasSection = ({ currentUser }) => {
                 <table className="w-full">
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-100">
-                      <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Fecha</th>
-                      <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Personal</th>
-                      <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Rol</th>
-                      <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Entrada</th>
-                      <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Salida</th>
-                      <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Horas</th>
-                      <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Estado</th>
+                      <th className="px-3 sm:px-4 py-2.5 text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider">Fecha</th>
+                      <th className="px-2 sm:px-3 py-2.5 text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider">Personal</th>
+                      <th className="hidden xl:table-cell px-2.5 py-2.5 text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">Rol</th>
+                      <th className="px-2 sm:px-3 py-2.5 text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">Entrada</th>
+                      <th className="px-2 sm:px-3 py-2.5 text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">Salida</th>
+                      <th className="hidden lg:table-cell px-2.5 py-2.5 text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">Horas</th>
+                      <th className="hidden xl:table-cell px-2.5 py-2.5 text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">Estado</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-50">
@@ -1383,18 +1397,26 @@ const AsistenciasSection = ({ currentUser }) => {
                       const rb = getRolBadge(row.persona.nivel);
                       return (
                         <tr key={row.key} className="hover:bg-slate-50/70 transition-colors">
-                          <td className="px-5 py-3.5 text-xs font-bold text-slate-700 whitespace-nowrap capitalize">
+                          <td className="px-3 sm:px-4 py-2.5 text-xs font-bold text-slate-700 whitespace-nowrap capitalize">
                             {formatFechaLarga(row.fecha)}
                           </td>
-                          <td className="px-5 py-3.5">
-                            <span className="font-bold text-sm text-slate-800">{row.persona.nombre}</span>
+                          <td className="px-2 sm:px-3 py-2.5">
+                            <p className="font-bold text-[13px] text-slate-800 leading-tight truncate max-w-[160px] sm:max-w-[200px]" title={row.persona.nombre}>
+                              {row.persona.nombre}
+                            </p>
+                            <div className="xl:hidden flex items-center gap-1.5 mt-0.5 flex-wrap">
+                              <span className={`inline-block text-[9.5px] font-bold px-1.5 py-0.5 rounded-full border leading-none ${rb.cls}`}>
+                                {rb.label}
+                              </span>
+                              {renderEstadoBadge(row.estado)}
+                            </div>
                           </td>
-                          <td className="px-5 py-3.5">
-                            <span className={`inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${rb.cls}`}>
+                          <td className="hidden xl:table-cell px-2.5 py-2.5 whitespace-nowrap">
+                            <span className={`inline-block text-[10.5px] font-bold px-2 py-0.5 rounded-full border ${rb.cls}`}>
                               {rb.label}
                             </span>
                           </td>
-                          <td className="px-5 py-3.5">
+                          <td className="px-2 sm:px-3 py-2.5">
                             <PaseCell
                               registro={row.entrada}
                               tipo="entrada"
@@ -1407,7 +1429,7 @@ const AsistenciasSection = ({ currentUser }) => {
                               deletingId={deletingId}
                             />
                           </td>
-                          <td className="px-5 py-3.5">
+                          <td className="px-2 sm:px-3 py-2.5">
                             <PaseCell
                               registro={row.salida}
                               tipo="salida"
@@ -1420,10 +1442,10 @@ const AsistenciasSection = ({ currentUser }) => {
                               deletingId={deletingId}
                             />
                           </td>
-                          <td className="px-5 py-3.5 text-xs font-extrabold text-slate-700 font-mono">
+                          <td className="hidden lg:table-cell px-2.5 py-2.5 text-xs font-extrabold text-slate-700 font-mono whitespace-nowrap">
                             {formatDuration(row.workedMins)}
                           </td>
-                          <td className="px-5 py-3.5">
+                          <td className="hidden xl:table-cell px-2.5 py-2.5 whitespace-nowrap">
                             {renderEstadoBadge(row.estado)}
                           </td>
                         </tr>

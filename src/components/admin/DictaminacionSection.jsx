@@ -836,49 +836,49 @@ const DictaminacionSection = ({ readOnly = false }) => {
       )}
 
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Dictaminación</h1>
-          <p className="text-slate-500 text-sm mt-0.5">
+          <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Dictaminación</h1>
+          <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
             {readOnly ? 'Vista de dictámenes (solo lectura)' : 'Registro, edición y generación de cartas dictamen en PDF'}
           </p>
         </div>
         {!readOnly && (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap flex-shrink-0">
             {hasPendingDraft && (
               <button
                 onClick={() => { setLoadDraftDirectly(true); setShowForm(true); }}
-                className="flex items-center gap-2 px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl shadow-sm text-sm transition-all"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl shadow-sm text-xs sm:text-sm whitespace-nowrap transition-all"
                 title={`Retomar borrador (${formatDraftTime(draftSavedAt)})`}
               >
-                <Bookmark size={16} /> Retomar Borrador
+                <Bookmark size={14} /> Retomar Borrador
               </button>
             )}
             <button
               onClick={() => { setLoadDraftDirectly(false); setShowForm(true); }}
-              className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold rounded-xl shadow-sm text-sm transition-all"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold rounded-xl shadow-sm text-xs sm:text-sm whitespace-nowrap transition-all"
             >
-              <Plus size={16} /> Nuevo Dictamen
+              <Plus size={15} /> Nuevo Dictamen
             </button>
           </div>
         )}
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-4 mb-6">
+      <div className="grid grid-cols-3 gap-3 mb-5">
         {Object.entries(STATUS_MAP).map(([k, v]) => (
-          <div key={k} className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm text-center">
-            <span className={`text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full inline-block ${v.cls}`}>{v.label}</span>
-            <p className="text-3xl font-black text-slate-800 mt-1">{counts[k] || 0}</p>
+          <div key={k} className="bg-white rounded-2xl p-3.5 border border-slate-100 shadow-sm text-center">
+            <span className={`text-[10.5px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full inline-block whitespace-nowrap ${v.cls}`}>{v.label}</span>
+            <p className="text-2xl sm:text-3xl font-black text-slate-800 mt-1">{counts[k] || 0}</p>
           </div>
         ))}
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm">
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-          <h2 className="font-extrabold text-slate-800">Listado de Dictámenes</h2>
-          <span className="text-xs bg-amber-100 text-amber-700 font-bold px-3 py-1 rounded-full">{items.length} total</span>
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+          <h2 className="font-extrabold text-slate-800 text-sm sm:text-base">Listado de Dictámenes</h2>
+          <span className="text-xs bg-amber-100 text-amber-700 font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap">{items.length} total</span>
         </div>
 
         {items.length === 0 ? (
@@ -898,30 +898,34 @@ const DictaminacionSection = ({ readOnly = false }) => {
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="bg-slate-50">
-                  <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Carta</th>
-                  <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Nombre Comercial</th>
-                  <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Riesgo</th>
-                  <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Estado</th>
-                  <th className="px-5 py-3 text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider">Fecha</th>
-                  <th className="px-5 py-3 text-right text-[11px] font-bold text-slate-400 uppercase tracking-wider">Acciones</th>
+                <tr className="bg-slate-50 border-b border-slate-100">
+                  <th className="px-3 sm:px-4 py-2.5 text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">Carta</th>
+                  <th className="px-3 sm:px-4 py-2.5 text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider">Nombre Comercial</th>
+                  <th className="px-2 sm:px-3 py-2.5 text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">Riesgo</th>
+                  <th className="px-2 sm:px-3 py-2.5 text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">Estado</th>
+                  <th className="hidden sm:table-cell px-3 py-2.5 text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">Fecha</th>
+                  <th className="px-3 sm:px-4 py-2.5 text-right text-[10.5px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
                 {items.map(item => (
                   <tr key={item.id} className="hover:bg-amber-50/30 transition-colors">
-                    <td className="px-5 py-3.5">
+                    <td className="px-3 sm:px-4 py-3 whitespace-nowrap">
                       <span className="font-mono text-xs bg-amber-100 text-amber-700 font-bold px-2 py-0.5 rounded">
                         {item.numero_carta || '—'}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5">
-                      <span className="font-semibold text-slate-800 text-sm">{item.nombre_comercial || '—'}</span>
-                      <br />
-                      <span className="text-xs text-slate-400">{item.razon_social || ''}</span>
+                    <td className="px-3 sm:px-4 py-3">
+                      <p className="font-semibold text-slate-800 text-sm leading-tight truncate max-w-[200px]" title={item.nombre_comercial}>
+                        {item.nombre_comercial || '—'}
+                      </p>
+                      {item.razon_social && (
+                        <p className="text-[11px] text-slate-400 truncate max-w-[200px]">{item.razon_social}</p>
+                      )}
+                      <p className="sm:hidden text-[10px] text-slate-400 mt-0.5">{fmtDate(item.createdAt)}</p>
                     </td>
-                    <td className="px-5 py-3.5">
-                      <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${
+                    <td className="px-2 sm:px-3 py-3 whitespace-nowrap">
+                      <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
                         item.clasificacion_riesgo === 'ALTO' ? 'bg-red-100 text-red-700' :
                         item.clasificacion_riesgo === 'MEDIO' ? 'bg-yellow-100 text-yellow-700' :
                         'bg-green-100 text-green-700'
@@ -929,7 +933,7 @@ const DictaminacionSection = ({ readOnly = false }) => {
                         {item.clasificacion_riesgo || '—'}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td className="px-2 sm:px-3 py-3 whitespace-nowrap">
                       {readOnly ? (
                         <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${STATUS_MAP[item.estado]?.cls || 'bg-slate-100 text-slate-600'}`}>
                           {STATUS_MAP[item.estado]?.label || item.estado}
@@ -938,15 +942,15 @@ const DictaminacionSection = ({ readOnly = false }) => {
                         <select
                           value={item.estado}
                           onChange={e => persist(items.map(i => i.id === item.id ? { ...i, estado: e.target.value } : i))}
-                          className={`text-xs font-bold px-2.5 py-1 rounded-full border-0 cursor-pointer focus:outline-none ${STATUS_MAP[item.estado]?.cls || 'bg-slate-100 text-slate-600'}`}
+                          className={`text-xs font-bold px-2 py-1 rounded-full border-0 cursor-pointer focus:outline-none ${STATUS_MAP[item.estado]?.cls || 'bg-slate-100 text-slate-600'}`}
                         >
                           {Object.entries(STATUS_MAP).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
                         </select>
                       )}
                     </td>
-                    <td className="px-5 py-3.5 text-slate-400 text-sm">{fmtDate(item.createdAt)}</td>
-                    <td className="px-5 py-3.5 text-right">
-                      <div className="flex items-center justify-end gap-1">
+                    <td className="hidden sm:table-cell px-3 py-3 text-slate-400 text-xs whitespace-nowrap">{fmtDate(item.createdAt)}</td>
+                    <td className="px-3 sm:px-4 py-3 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-0.5">
                         {/* Generar PDF */}
                         <button
                           onClick={() => handleGeneratePDF(item)}
@@ -980,10 +984,10 @@ const DictaminacionSection = ({ readOnly = false }) => {
                         {/* Eliminar */}
                         {!readOnly && (confirmDel === item.id ? (
                           <>
-                            <button onClick={() => del(item.id)} className="text-xs bg-red-600 text-white font-bold px-2.5 py-1 rounded-lg hover:bg-red-700">
+                            <button onClick={() => del(item.id)} className="text-xs bg-red-600 text-white font-bold px-2 py-1 rounded-lg hover:bg-red-700">
                               Eliminar
                             </button>
-                            <button onClick={() => setConfirmDel(null)} className="text-xs bg-slate-100 text-slate-600 font-bold px-2 py-1 rounded-lg">✕</button>
+                            <button onClick={() => setConfirmDel(null)} className="text-xs bg-slate-100 text-slate-600 font-bold px-1.5 py-1 rounded-lg">✕</button>
                           </>
                         ) : (
                           <button
@@ -1005,7 +1009,7 @@ const DictaminacionSection = ({ readOnly = false }) => {
       </div>
 
       {/* Info cards */}
-      <div className="mt-6 grid grid-cols-2 gap-4">
+      <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="bg-amber-50 rounded-2xl p-4 border border-amber-100">
           <div className="flex items-center gap-2 mb-2">
             <FileText size={16} className="text-amber-600" />
