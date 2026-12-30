@@ -165,6 +165,89 @@ body {
     linear-gradient(180deg, #060a14 0%, #090e1a 50%, #060a13 100%);
 }
 
+/* Ocultar scrollbar manteniendo desplazamiento táctil / rueda */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Animaciones para módulo de Cotizaciones */
+@keyframes cotCardIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cot-card-in {
+  animation: cotCardIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes cotRowIn {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.cot-row-in {
+  animation: cotRowIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes cotPop {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.7;
+  }
+  55% {
+    transform: scale(1.03);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.cot-pop {
+  animation: cotPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cot-accordion {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+}
+
+.cot-accordion[data-open="false"] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.cot-accordion-inner {
+  overflow: hidden;
+}
+
+.chips-fade-x {
+  -webkit-mask-image: linear-gradient(to right, black 0%, black calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to right, black 0%, black calc(100% - 28px), transparent 100%);
+}
+
 /* Utilidades generales */
 .container {
   max-width: 1280px;

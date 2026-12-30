@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
-  Plus, Trash2, X, Package, Wrench, Users, Clock, Eye, FileText,
+  Plus, Minus, Trash2, X, Package, Wrench, Users, Clock, Eye, FileText,
   Pencil, AlertCircle, Loader2, ClipboardList, GanttChartSquare, Percent,
-  Download, Save, Printer, Ruler
+  Download, Save, Printer, Ruler, Search, ChevronDown, CheckCircle2,
 } from 'lucide-react';
 import {
   authHeaders,
@@ -64,27 +64,72 @@ const ErrorMsg = ({ msg }) => (
   </div>
 );
 
-// ── Section card wrapper (definido a nivel de módulo para evitar re-mounts en cada render) ──
-const SectionCard = ({ icon, title, accent = 'blue', badge, children }) => {
+// ── Section card wrapper con acordeón animado y paso numerado ──
+const SectionCard = ({
+  step, icon, title, subtitle, accent = 'blue', badge, summaryText,
+  open = true, onToggle, delay = 0, children,
+}) => {
   const accents = {
-    blue:   { icon: 'text-blue-500',   ring: 'ring-blue-100',  dot: 'bg-blue-500'  },
-    amber:  { icon: 'text-amber-500',  ring: 'ring-amber-100', dot: 'bg-amber-500' },
-    green:  { icon: 'text-green-500',  ring: 'ring-green-100', dot: 'bg-green-500' },
-    violet: { icon: 'text-violet-500', ring: 'ring-violet-100',dot: 'bg-violet-500'},
+    blue:   { iconBg: 'bg-blue-50 text-blue-600 ring-blue-100',     dot: 'bg-blue-600',   pill: 'bg-blue-50 text-blue-700 border-blue-200/70'     },
+    amber:  { iconBg: 'bg-amber-50 text-amber-600 ring-amber-100',  dot: 'bg-amber-500',  pill: 'bg-amber-50 text-amber-700 border-amber-200/70'  },
+    green:  { iconBg: 'bg-emerald-50 text-emerald-600 ring-emerald-100', dot: 'bg-emerald-600', pill: 'bg-emerald-50 text-emerald-700 border-emerald-200/70' },
+    violet: { iconBg: 'bg-violet-50 text-violet-600 ring-violet-100', dot: 'bg-violet-600', pill: 'bg-violet-50 text-violet-700 border-violet-200/70' },
+    slate:  { iconBg: 'bg-slate-100 text-slate-600 ring-slate-200', dot: 'bg-slate-700',  pill: 'bg-slate-100 text-slate-700 border-slate-200'    },
   };
   const a = accents[accent] || accents.blue;
+  const clickable = typeof onToggle === 'function';
+
   return (
-    <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-      <div className="flex items-center gap-3 px-5 py-4 border-b border-slate-100 bg-slate-50/60">
-        <span className={`${a.icon} flex-shrink-0`}>{icon}</span>
-        <span className="font-extrabold text-slate-800 text-sm flex-1">{title}</span>
-        {badge && (
-          <span className={`text-[10px] font-black px-2 py-0.5 rounded-full text-white ${a.dot}`}>
-            {badge}
+    <div
+      className="bg-white rounded-2xl border border-slate-200/75 shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden cot-card-in"
+      style={{ animationDelay: `${delay}ms` }}
+    >
+      <button
+        type="button"
+        onClick={clickable ? onToggle : undefined}
+        className={`w-full flex items-center gap-3 px-4 sm:px-5 py-3.5 text-left transition-colors ${
+          clickable ? 'hover:bg-slate-50/90 cursor-pointer' : 'cursor-default'
+        } ${open ? 'border-b border-slate-100 bg-slate-50/55' : 'bg-white'}`}
+      >
+        {step != null && (
+          <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black text-white flex-shrink-0 shadow-sm ${a.dot}`}>
+            {step}
           </span>
         )}
+        <span className={`w-8 h-8 rounded-xl ring-1 flex items-center justify-center flex-shrink-0 ${a.iconBg}`}>
+          {icon}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="font-extrabold text-slate-800 text-sm truncate">{title}</span>
+            {badge != null && (
+              <span className={`text-[10px] font-black px-1.5 py-0.5 rounded-full text-white flex-shrink-0 cot-pop ${a.dot}`}>
+                {badge}
+              </span>
+            )}
+          </div>
+          {subtitle && (
+            <p className="text-[11px] text-slate-400 font-medium truncate mt-0.5">{subtitle}</p>
+          )}
+        </div>
+        {summaryText && (
+          <span className={`hidden sm:inline-flex text-[11px] font-extrabold px-2.5 py-1 rounded-full border whitespace-nowrap tabular-nums flex-shrink-0 ${a.pill}`}>
+            {summaryText}
+          </span>
+        )}
+        {clickable && (
+          <ChevronDown
+            size={16}
+            className={`text-slate-400 flex-shrink-0 transition-transform duration-300 ${open ? 'rotate-180' : 'rotate-0'}`}
+          />
+        )}
+      </button>
+
+      <div className="cot-accordion" data-open={String(open)}>
+        <div className="cot-accordion-inner">
+          <div className="p-4 sm:p-5">{children}</div>
+        </div>
       </div>
-      <div className="p-5">{children}</div>
     </div>
   );
 };
@@ -628,6 +673,24 @@ const CotizacionForm = ({
   const [searchArt, setSearchArt] = useState('');
   const [searchHer, setSearchHer] = useState('');
   const [filterCat, setFilterCat] = useState('todos');
+  const [openSections, setOpenSections] = useState({
+    basica: true,
+    articulos: true,
+    herramientas: (initial?.herramientas?.length || 0) > 0,
+    personal: (initial?.empleados?.length || 0) > 0,
+    tiempo: (initial?.horas || 0) + (initial?.dias || 0) + (initial?.semanas || 0) + (initial?.meses || 0) > 0,
+    m2: (initial?.metros_cuadrados || 0) > 0 || (initial?.precio_m2 || 0) > 0,
+  });
+
+  const toggleSection = (key) => {
+    setOpenSections(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const allExpanded = Object.values(openSections).every(Boolean);
+  const toggleAllSections = () => {
+    const next = !allExpanded;
+    setOpenSections({ basica: true, articulos: next, herramientas: next, personal: next, tiempo: next, m2: next });
+  };
 
   const isDraft = initial?.isDraft || false;
 
@@ -675,8 +738,8 @@ const CotizacionForm = ({
   );
 
   // ── Add items ──
-  const addArticulo = () => {
-    const cat = catalogoArticulos.find(a => a.id === selArt);
+  const addArticuloById = (id) => {
+    const cat = catalogoArticulos.find(a => a.id === id);
     if (!cat) return;
     if (articulos.find(a => a.catalogo_id === cat.id)) {
       setArticulos(p => p.map(a => a.catalogo_id === cat.id ? { ...a, cantidad: a.cantidad + 1 } : a));
@@ -696,8 +759,10 @@ const CotizacionForm = ({
     setSearchArt('');
   };
 
-  const addHerramienta = () => {
-    const cat = catalogoHerramientas.find(h => h.id === selHer);
+  const addArticulo = () => addArticuloById(selArt || (filteredArticulos.length === 1 ? filteredArticulos[0].id : ''));
+
+  const addHerramientaById = (id) => {
+    const cat = catalogoHerramientas.find(h => h.id === id);
     if (!cat) return;
     if (herramientas.find(h => h.catalogo_id === cat.id)) {
       setHerramientas(p => p.map(h => h.catalogo_id === cat.id ? { ...h, cantidad: h.cantidad + 1 } : h));
@@ -707,6 +772,8 @@ const CotizacionForm = ({
     setSelHer('');
     setSearchHer('');
   };
+
+  const addHerramienta = () => addHerramientaById(selHer || (filteredHerramientas.length === 1 ? filteredHerramientas[0].id : ''));
 
   const addEmpleado = () => {
     const emp = trabajadores.find(u => String(u.id) === selEmp);
@@ -785,16 +852,50 @@ const CotizacionForm = ({
   };
 
 
+  const selectedCliente = clientes.find(c => String(c.id) === String(clienteId));
+  const breakdownItems = [
+    { key: 'articulos',    label: 'Artículos',    value: totalArticulos,    color: 'text-blue-600',   bar: 'bg-blue-500',    icon: <Package size={13} /> },
+    { key: 'herramientas', label: 'Herramientas', value: totalHerramientas, color: 'text-amber-600',  bar: 'bg-amber-500',   icon: <Wrench size={13} />  },
+    { key: 'tiempo',       label: 'Tiempo',       value: totalTiempo,       color: 'text-violet-600', bar: 'bg-violet-500',  icon: <Clock size={13} />   },
+    { key: 'm2',           label: 'M²',           value: totalM2,           color: 'text-emerald-600',bar: 'bg-emerald-500', icon: <Ruler size={13} />   },
+  ];
+  const canAddArt = !!(selArt || filteredArticulos.length === 1);
+  const canAddHer = !!(selHer || filteredHerramientas.length === 1);
+
   return (
-    <div className="flex gap-6 items-start">
+    <div className="flex flex-col lg:flex-row gap-4 lg:gap-5 items-stretch lg:items-start">
 
       {/* ── LEFT COLUMN: form sections ── */}
-      <div className="flex-1 min-w-0 space-y-4">
+      <div className="flex-1 min-w-0 space-y-3.5">
         {error && <ErrorMsg msg={error} />}
 
-        {/* ── Basic Info ── */}
-        <SectionCard icon={<FileText size={16} />} title={isEdit && !isDraft ? 'Editar Cotización' : isDraft ? 'Continuar Borrador' : 'Información Básica'}>
-          <div className="space-y-4">
+        {/* Barra compacta de control rápido de secciones */}
+        <div className="flex items-center justify-between gap-2 px-1">
+          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+            Completa solo las secciones que necesites
+          </p>
+          <button
+            type="button"
+            onClick={toggleAllSections}
+            className="text-[11px] font-bold text-blue-600 hover:text-blue-700 hover:bg-blue-50 px-2.5 py-1 rounded-lg transition-colors whitespace-nowrap"
+          >
+            {allExpanded ? 'Contraer secciones' : 'Expandir todo'}
+          </button>
+        </div>
+
+        {/* ── 1. Basic Info ── */}
+        <SectionCard
+          step={1}
+          icon={<FileText size={16} />}
+          title={isEdit && !isDraft ? 'Editar Cotización' : isDraft ? 'Continuar Borrador' : 'Cliente y Proyecto'}
+          subtitle={selectedCliente ? `${selectedCliente.nombre}${selectedCliente.empresa ? ` · ${selectedCliente.empresa}` : ''}` : 'Obligatorio seleccionar cliente'}
+          accent="slate"
+          summaryText={selectedCliente ? 'Listo ✓' : null}
+          open={openSections.basica}
+          onToggle={() => toggleSection('basica')}
+          delay={0}
+        >
+          <div className="grid grid-cols-1 gap-3.5">
             <Field label="Cliente *">
               <select className={inputCls} value={clienteId} onChange={e => setClienteId(e.target.value)}>
                 <option value="">— Selecciona un cliente —</option>
@@ -802,59 +903,107 @@ const CotizacionForm = ({
               </select>
             </Field>
             <Field label="Descripción del proyecto">
-              <textarea className={inputCls + ' resize-none'} rows={3} value={descripcion}
-                onChange={e => setDescripcion(e.target.value)} placeholder="Describe el trabajo a realizar…" />
+              <textarea
+                className={inputCls + ' resize-none'}
+                rows={2}
+                value={descripcion}
+                onChange={e => setDescripcion(e.target.value)}
+                placeholder="Describe brevemente el trabajo a realizar…"
+              />
             </Field>
           </div>
         </SectionCard>
 
-        {/* ── Artículos ── */}
+        {/* ── 2. Artículos ── */}
         <SectionCard
+          step={2}
           icon={<Package size={16} />}
           title="Artículos y Materiales"
+          subtitle="Busca, filtra por categoría y presiona Enter para agregar rápido"
           accent="blue"
           badge={articulos.length > 0 ? articulos.length : null}
+          summaryText={totalArticulos > 0 ? fmt(totalArticulos) : null}
+          open={openSections.articulos}
+          onToggle={() => toggleSection('articulos')}
+          delay={45}
         >
-          {/* Category filter chips */}
-          <div className="flex gap-1.5 overflow-x-auto pb-3 mb-3 no-scrollbar">
+          {/* Category filter chips sin scrollbar feo */}
+          <div className="flex gap-1.5 overflow-x-auto pb-1 mb-3 no-scrollbar chips-fade-x pr-6">
             <button
+              type="button"
               onClick={() => setFilterCat('todos')}
-              className={`px-3 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap border transition-all ${
-                filterCat === 'todos' ? 'bg-blue-600 border-blue-600 text-white shadow-sm' : 'bg-white border-slate-200 text-slate-500 hover:border-blue-300'
+              className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap border transition-all active:scale-95 ${
+                filterCat === 'todos'
+                  ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
+                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-blue-300 hover:text-blue-600'
               }`}
-            >Todos</button>
+            >
+              Todos ({catalogoArticulos.length})
+            </button>
             {materialCategories.map(cat => (
               <button
+                type="button"
                 key={cat}
                 onClick={() => setFilterCat(cat)}
-                className={`px-3 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap border transition-all ${
-                  filterCat === cat ? 'bg-blue-600 border-blue-600 text-white shadow-sm' : 'bg-white border-slate-200 text-slate-500 hover:border-blue-300'
+                className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap border transition-all active:scale-95 ${
+                  filterCat === cat
+                    ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
+                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-blue-300 hover:text-blue-600'
                 }`}
-              >{cat}</button>
+              >
+                {cat}
+              </button>
             ))}
           </div>
 
           {/* Search + select + add */}
-          <div className="space-y-2 mb-4">
-            <input
-              type="text"
-              placeholder="Buscar artículo por nombre, código o categoría..."
-              className={inputCls}
-              value={searchArt}
-              onChange={e => setSearchArt(e.target.value)}
-            />
-            <div className="flex gap-2">
-              <select className={inputCls} value={selArt} onChange={e => setSelArt(e.target.value)}>
-                <option value="">— {filteredArticulos.length} artículos {filterCat !== 'todos' ? `en ${filterCat}` : ''} —</option>
+          <div className="space-y-2 mb-3.5">
+            <div className="relative">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Buscar artículo por nombre, código o categoría..."
+                className={inputCls + ' pl-9 pr-8'}
+                value={searchArt}
+                onChange={e => setSearchArt(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' && canAddArt) {
+                    e.preventDefault();
+                    addArticulo();
+                  }
+                }}
+              />
+              {searchArt && (
+                <button
+                  type="button"
+                  onClick={() => setSearchArt('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/70"
+                  aria-label="Limpiar búsqueda"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <select className={inputCls + ' min-w-0 flex-1'} value={selArt} onChange={e => setSelArt(e.target.value)}>
+                <option value="">
+                  {filteredArticulos.length === 1
+                    ? `Enter para agregar: ${filteredArticulos[0].nombre}`
+                    : `— ${filteredArticulos.length} artículos ${filterCat !== 'todos' ? `en ${filterCat}` : ''} —`}
+                </option>
                 {filteredArticulos.map(a => (
                   <option key={a.id} value={a.id}>
                     {a.categoria ? `[${a.categoria}] ` : ''}{a.nombre} ({fmt(a.precio)}/{a.unidad})
                   </option>
                 ))}
               </select>
-              <button onClick={addArticulo} disabled={!selArt}
-                className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 disabled:opacity-40 flex-shrink-0 transition-all">
-                <Plus size={14} /> Agregar
+              <button
+                type="button"
+                onClick={addArticulo}
+                disabled={!canAddArt}
+                className="flex items-center justify-center gap-1.5 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed flex-shrink-0 transition-all active:scale-95 shadow-sm disabled:shadow-none"
+              >
+                <Plus size={15} /> Agregar
               </button>
             </div>
           </div>
@@ -864,51 +1013,83 @@ const CotizacionForm = ({
             <div className="space-y-3">
               {Object.entries(groupedArticulos).map(([categoria, items]) => (
                 <div key={categoria}>
-                  <p className="text-[10px] font-black text-blue-500 uppercase tracking-widest mb-2 flex items-center gap-1.5">
-                    <span className="inline-block w-1.5 h-1.5 rounded-full bg-blue-400"></span>
+                  <p className="text-[10px] font-black text-blue-600 uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
+                    <span className="inline-block w-1.5 h-1.5 rounded-full bg-blue-500"></span>
                     {categoria}
                   </p>
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     {items.map(a => {
                       const precioConMargen = a.precio * (1 + (a.margen || 0) / 100);
                       return (
-                        <div key={a._id} className="bg-slate-50 rounded-xl px-4 py-3 border border-slate-100">
-                          <div className="flex items-start gap-3">
+                        <div key={a._id} className="bg-slate-50/90 hover:bg-blue-50/30 rounded-xl px-3.5 py-3 border border-slate-200/70 transition-colors cot-row-in">
+                          <div className="flex items-start justify-between gap-2.5 flex-wrap sm:flex-nowrap">
                             <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-1.5 mb-0.5">
-                                {a.codigo && <span className="text-[10px] font-mono bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded uppercase">{a.codigo}</span>}
-                                <p className="text-sm font-semibold text-slate-800 truncate">{a.nombre}</p>
+                              <div className="flex items-center gap-1.5 mb-0.5 min-w-0">
+                                {a.codigo && (
+                                  <span className="text-[10px] font-mono bg-white border border-slate-200 text-slate-600 px-1.5 py-0.5 rounded uppercase flex-shrink-0">
+                                    {a.codigo}
+                                  </span>
+                                )}
+                                <p className="text-sm font-bold text-slate-800 truncate">{a.nombre}</p>
                               </div>
-                              <p className="text-xs text-slate-400">
+                              <p className="text-xs text-slate-500 tabular-nums">
                                 {fmt(a.precio)}
-                                {a.margen > 0 && <span className="text-emerald-500 font-bold"> +{a.margen}% → {fmt(precioConMargen)}</span>}
-                                {' '}× {a.cantidad} = <span className="font-bold text-slate-700">{fmt(precioConMargen * a.cantidad)}</span>
+                                {a.margen > 0 && <span className="text-emerald-600 font-bold"> +{a.margen}% → {fmt(precioConMargen)}</span>}
+                                {' '}× {a.cantidad} = <span className="font-black text-slate-800">{fmt(precioConMargen * a.cantidad)}</span>
                               </p>
                             </div>
-                            <div className="flex items-center gap-2 flex-shrink-0">
-                              <input type="number" min="1" value={a.cantidad}
-                                onChange={e => setArticulos(p => p.map(i => i._id === a._id ? { ...i, cantidad: +e.target.value || 1 } : i))}
-                                className="w-14 text-center text-sm font-bold border border-slate-200 rounded-lg px-1 py-1 focus:outline-none focus:border-blue-400 bg-white" />
-                              <button onClick={() => setArticulos(p => p.filter(i => i._id !== a._id))} className="p-1.5 text-red-400 hover:bg-red-50 rounded-lg transition-colors">
-                                <Trash2 size={13} />
+                            <div className="flex items-center gap-1.5 flex-shrink-0">
+                              <div className="inline-flex items-center bg-white border border-slate-200 rounded-lg overflow-hidden">
+                                <button
+                                  type="button"
+                                  onClick={() => setArticulos(p => p.map(i => i._id === a._id ? { ...i, cantidad: Math.max(1, i.cantidad - 1) } : i))}
+                                  className="w-7 h-7 flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
+                                  aria-label="Disminuir cantidad"
+                                >
+                                  <Minus size={12} />
+                                </button>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  value={a.cantidad}
+                                  onChange={e => setArticulos(p => p.map(i => i._id === a._id ? { ...i, cantidad: Math.max(1, +e.target.value || 1) } : i))}
+                                  className="w-10 text-center text-xs font-black text-slate-800 py-1 focus:outline-none tabular-nums"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setArticulos(p => p.map(i => i._id === a._id ? { ...i, cantidad: i.cantidad + 1 } : i))}
+                                  className="w-7 h-7 flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
+                                  aria-label="Aumentar cantidad"
+                                >
+                                  <Plus size={12} />
+                                </button>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setArticulos(p => p.filter(i => i._id !== a._id))}
+                                className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                                title="Quitar artículo"
+                              >
+                                <Trash2 size={14} />
                               </button>
                             </div>
                           </div>
                           {/* Margin buttons */}
-                          <div className="flex items-center gap-1.5 mt-2">
+                          <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-0.5">
                               <Percent size={9} /> Margen:
                             </span>
-                            {[5, 10, 15].map(pct => (
+                            {[5, 10, 15].map(pctVal => (
                               <button
-                                key={pct}
-                                onClick={() => setArticulos(p => p.map(i => i._id === a._id ? { ...i, margen: i.margen === pct ? 0 : pct } : i))}
-                                className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition-all ${
-                                  a.margen === pct
-                                    ? 'bg-emerald-500 text-white'
+                                type="button"
+                                key={pctVal}
+                                onClick={() => setArticulos(p => p.map(i => i._id === a._id ? { ...i, margen: i.margen === pctVal ? 0 : pctVal } : i))}
+                                className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition-all active:scale-95 ${
+                                  a.margen === pctVal
+                                    ? 'bg-emerald-500 text-white shadow-sm'
                                     : 'bg-white border border-slate-200 text-slate-500 hover:border-emerald-300 hover:text-emerald-600'
                                 }`}
-                              >+{pct}%</button>
+                              >+{pctVal}%</button>
                             ))}
                           </div>
                         </div>
@@ -918,204 +1099,316 @@ const CotizacionForm = ({
                 </div>
               ))}
               <div className="flex justify-end pt-1">
-                <span className="text-xs font-black text-slate-600 bg-slate-100 px-3 py-1 rounded-full">
+                <span className="text-xs font-black text-blue-700 bg-blue-50 px-3 py-1 rounded-full border border-blue-100 tabular-nums">
                   Subtotal artículos: {fmt(totalArticulos)}
                 </span>
               </div>
             </div>
           ) : (
-            <p className="text-center text-slate-400 text-sm py-6">Ningún artículo agregado aún</p>
+            <div className="text-center py-6 rounded-xl border border-dashed border-slate-200 bg-slate-50/40">
+              <Package size={22} className="mx-auto text-slate-300 mb-1.5" />
+              <p className="text-slate-400 text-xs font-medium">Aún no agregas artículos</p>
+            </div>
           )}
         </SectionCard>
 
-        {/* ── Herramientas ── */}
+        {/* ── 3. Herramientas ── */}
         <SectionCard
+          step={3}
           icon={<Wrench size={16} />}
           title="Herramientas / Equipo"
+          subtitle={totalDias > 0 ? `Renta calculada por ${totalDias.toFixed(1)} días equiv.` : 'Opcional · se cobra según el tiempo de trabajo'}
           accent="amber"
           badge={herramientas.length > 0 ? herramientas.length : null}
+          summaryText={totalHerramientas > 0 ? fmt(totalHerramientas) : null}
+          open={openSections.herramientas}
+          onToggle={() => toggleSection('herramientas')}
+          delay={80}
         >
           {totalDias > 0 && (
-            <div className="flex items-center gap-1.5 mb-3 text-xs font-bold text-amber-600 bg-amber-50 rounded-lg px-3 py-1.5">
-              <Clock size={12} /> Renta por {totalDias.toFixed(1)} días equivalentes
+            <div className="flex items-center gap-1.5 mb-3 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
+              <Clock size={13} /> Renta por {totalDias.toFixed(1)} días equivalentes
             </div>
           )}
-          <div className="space-y-2 mb-4">
-            <input
-              type="text"
-              placeholder="Buscar herramienta por nombre..."
-              className={inputCls}
-              value={searchHer}
-              onChange={e => setSearchHer(e.target.value)}
-            />
-            <div className="flex gap-2">
-              <select className={inputCls} value={selHer} onChange={e => setSelHer(e.target.value)}>
-                <option value="">— {filteredHerramientas.length} herramientas encontradas —</option>
-                {filteredHerramientas.map(h => <option key={h.id} value={h.id}>{h.nombre} ({fmt(h.precio_renta_diaria)}/día · {h.unidad || 'pza'})</option>)}
+          <div className="space-y-2 mb-3.5">
+            <div className="relative">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Buscar herramienta por nombre..."
+                className={inputCls + ' pl-9 pr-8'}
+                value={searchHer}
+                onChange={e => setSearchHer(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' && canAddHer) {
+                    e.preventDefault();
+                    addHerramienta();
+                  }
+                }}
+              />
+              {searchHer && (
+                <button
+                  type="button"
+                  onClick={() => setSearchHer('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/70"
+                  aria-label="Limpiar búsqueda"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <select className={inputCls + ' min-w-0 flex-1'} value={selHer} onChange={e => setSelHer(e.target.value)}>
+                <option value="">
+                  {filteredHerramientas.length === 1
+                    ? `Enter para agregar: ${filteredHerramientas[0].nombre}`
+                    : `— ${filteredHerramientas.length} herramientas encontradas —`}
+                </option>
+                {filteredHerramientas.map(h => (
+                  <option key={h.id} value={h.id}>{h.nombre} ({fmt(h.precio_renta_diaria)}/día · {h.unidad || 'pza'})</option>
+                ))}
               </select>
-              <button onClick={addHerramienta} disabled={!selHer}
-                className="flex items-center gap-1.5 px-4 py-2 bg-amber-600 text-white rounded-xl text-sm font-bold hover:bg-amber-700 disabled:opacity-40 flex-shrink-0 transition-all">
-                <Plus size={14} /> Agregar
+              <button
+                type="button"
+                onClick={addHerramienta}
+                disabled={!canAddHer}
+                className="flex items-center justify-center gap-1.5 px-4 py-2 bg-amber-600 text-white rounded-xl text-sm font-bold hover:bg-amber-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed flex-shrink-0 transition-all active:scale-95 shadow-sm disabled:shadow-none"
+              >
+                <Plus size={15} /> Agregar
               </button>
             </div>
           </div>
           {herramientas.length > 0 ? (
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               {herramientas.map(h => {
                 const rentaConMargen = (h.precio_renta_diaria || 0) * (1 + (h.margen || 0) / 100);
                 return (
-                  <div key={h._id} className="bg-amber-50/50 rounded-xl px-4 py-3 border border-amber-100">
-                    <div className="flex items-start gap-3">
+                  <div key={h._id} className="bg-amber-50/55 rounded-xl px-3.5 py-3 border border-amber-200/60 cot-row-in">
+                    <div className="flex items-start justify-between gap-2.5 flex-wrap sm:flex-nowrap">
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-slate-800 truncate">{h.nombre}</p>
-                        <p className="text-xs text-slate-400">
+                        <p className="text-sm font-bold text-slate-800 truncate">{h.nombre}</p>
+                        <p className="text-xs text-slate-500 tabular-nums">
                           {fmt(h.precio_renta_diaria)}/día
-                          {h.margen > 0 && <span className="text-amber-500 font-bold"> +{h.margen}% → {fmt(rentaConMargen)}/día</span>}
-                          {' '}× {h.cantidad} × {totalDias.toFixed(1)}d = <span className="font-bold text-slate-700">{fmt(rentaConMargen * h.cantidad * totalDias)}</span>
+                          {h.margen > 0 && <span className="text-amber-600 font-bold"> +{h.margen}% → {fmt(rentaConMargen)}/día</span>}
+                          {' '}× {h.cantidad} × {totalDias.toFixed(1)}d = <span className="font-black text-slate-800">{fmt(rentaConMargen * h.cantidad * totalDias)}</span>
                         </p>
                       </div>
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        <input type="number" min="1" value={h.cantidad}
-                          onChange={e => setHerramientas(p => p.map(i => i._id === h._id ? { ...i, cantidad: +e.target.value || 1 } : i))}
-                          className="w-14 text-center text-sm font-bold border border-slate-200 rounded-lg px-1 py-1 focus:outline-none focus:border-blue-400 bg-white" />
-                        <button onClick={() => setHerramientas(p => p.filter(i => i._id !== h._id))} className="p-1.5 text-red-400 hover:bg-red-50 rounded-lg">
-                          <Trash2 size={13} />
+                      <div className="flex items-center gap-1.5 flex-shrink-0">
+                        <div className="inline-flex items-center bg-white border border-amber-200 rounded-lg overflow-hidden">
+                          <button
+                            type="button"
+                            onClick={() => setHerramientas(p => p.map(i => i._id === h._id ? { ...i, cantidad: Math.max(1, i.cantidad - 1) } : i))}
+                            className="w-7 h-7 flex items-center justify-center text-slate-500 hover:bg-amber-50 transition-colors"
+                            aria-label="Disminuir cantidad"
+                          >
+                            <Minus size={12} />
+                          </button>
+                          <input
+                            type="number"
+                            min="1"
+                            value={h.cantidad}
+                            onChange={e => setHerramientas(p => p.map(i => i._id === h._id ? { ...i, cantidad: Math.max(1, +e.target.value || 1) } : i))}
+                            className="w-10 text-center text-xs font-black text-slate-800 py-1 focus:outline-none tabular-nums"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setHerramientas(p => p.map(i => i._id === h._id ? { ...i, cantidad: i.cantidad + 1 } : i))}
+                            className="w-7 h-7 flex items-center justify-center text-slate-500 hover:bg-amber-50 transition-colors"
+                            aria-label="Aumentar cantidad"
+                          >
+                            <Plus size={12} />
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setHerramientas(p => p.filter(i => i._id !== h._id))}
+                          className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                          title="Quitar herramienta"
+                        >
+                          <Trash2 size={14} />
                         </button>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1.5 mt-2">
+                    <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-0.5">
                         <Percent size={9} /> Margen:
                       </span>
-                      {[5, 10, 15].map(pct => (
+                      {[5, 10, 15].map(pctVal => (
                         <button
-                          key={pct}
-                          onClick={() => setHerramientas(p => p.map(i => i._id === h._id ? { ...i, margen: i.margen === pct ? 0 : pct } : i))}
-                          className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition-all ${
-                            h.margen === pct
-                              ? 'bg-amber-500 text-white'
+                          type="button"
+                          key={pctVal}
+                          onClick={() => setHerramientas(p => p.map(i => i._id === h._id ? { ...i, margen: i.margen === pctVal ? 0 : pctVal } : i))}
+                          className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition-all active:scale-95 ${
+                            h.margen === pctVal
+                              ? 'bg-amber-500 text-white shadow-sm'
                               : 'bg-white border border-slate-200 text-slate-500 hover:border-amber-300 hover:text-amber-600'
                           }`}
-                        >+{pct}%</button>
+                        >+{pctVal}%</button>
                       ))}
                     </div>
                   </div>
                 );
               })}
               <div className="flex justify-end pt-1">
-                <span className="text-xs font-black text-slate-600 bg-amber-50 px-3 py-1 rounded-full border border-amber-100">
+                <span className="text-xs font-black text-amber-700 bg-amber-50 px-3 py-1 rounded-full border border-amber-100 tabular-nums">
                   Subtotal herramientas: {fmt(totalHerramientas)}
                 </span>
               </div>
             </div>
           ) : (
-            <p className="text-center text-slate-400 text-sm py-6">Ninguna herramienta agregada aún</p>
+            <div className="text-center py-5 rounded-xl border border-dashed border-slate-200 bg-slate-50/40">
+              <Wrench size={20} className="mx-auto text-slate-300 mb-1" />
+              <p className="text-slate-400 text-xs font-medium">Ninguna herramienta agregada</p>
+            </div>
           )}
         </SectionCard>
 
-        {/* ── Empleados ── */}
+        {/* ── 4. Empleados ── */}
         <SectionCard
+          step={4}
           icon={<Users size={16} />}
           title="Personal Asignado"
+          subtitle="Al guardar se asignarán tareas automáticamente"
           accent="green"
           badge={empleados.length > 0 ? empleados.length : null}
+          summaryText={empleados.length > 0 ? `${empleados.length} persona${empleados.length > 1 ? 's' : ''}` : null}
+          open={openSections.personal}
+          onToggle={() => toggleSection('personal')}
+          delay={115}
         >
           {!isEdit && empleados.length > 0 && (
-            <div className="flex items-center gap-1.5 mb-3 text-xs font-medium text-green-700 bg-green-50 rounded-lg px-3 py-1.5">
-              <ClipboardList size={12} /> Se crearán {empleados.length} tarea{empleados.length > 1 ? 's' : ''} automáticamente
+            <div className="flex items-center gap-1.5 mb-3 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-xl px-3 py-2 cot-row-in">
+              <ClipboardList size={13} /> Se crearán {empleados.length} tarea{empleados.length > 1 ? 's' : ''} automáticamente
             </div>
           )}
-          <div className="flex gap-2 mb-3">
-            <select className={inputCls} value={selEmp} onChange={e => setSelEmp(e.target.value)}>
+          <div className="flex flex-col sm:flex-row gap-2 mb-3">
+            <select className={inputCls + ' min-w-0 flex-1'} value={selEmp} onChange={e => setSelEmp(e.target.value)}>
               <option value="">— Selecciona un trabajador —</option>
               {trabajadores.filter(u => !empleados.find(e => e.id === u.id)).map(u => (
                 <option key={u.id} value={String(u.id)}>{u.name}</option>
               ))}
             </select>
-            <button onClick={addEmpleado} disabled={!selEmp}
-              className="flex items-center gap-1.5 px-4 py-2 bg-green-600 text-white rounded-xl text-sm font-bold hover:bg-green-700 disabled:opacity-40 flex-shrink-0 transition-all">
-              <Plus size={14} /> Agregar
+            <button
+              type="button"
+              onClick={addEmpleado}
+              disabled={!selEmp}
+              className="flex items-center justify-center gap-1.5 px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-bold hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed flex-shrink-0 transition-all active:scale-95 shadow-sm disabled:shadow-none"
+            >
+              <Plus size={15} /> Agregar
             </button>
           </div>
           {empleados.length > 0 ? (
             <div className="flex flex-wrap gap-2">
               {empleados.map(e => (
-                <span key={e.id} className="flex items-center gap-1.5 bg-green-100 text-green-800 text-xs font-bold px-3 py-1.5 rounded-full border border-green-200">
+                <span key={e.id} className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-800 text-xs font-bold px-3 py-1.5 rounded-full border border-emerald-200 cot-row-in">
                   {e.nombre}
-                  <button onClick={() => setEmpleados(p => p.filter(i => i.id !== e.id))} className="text-green-600 hover:text-red-500 transition-colors">
-                    <X size={11} />
+                  <button
+                    type="button"
+                    onClick={() => setEmpleados(p => p.filter(i => i.id !== e.id))}
+                    className="text-emerald-600 hover:text-red-500 transition-colors"
+                    aria-label={`Quitar ${e.nombre}`}
+                  >
+                    <X size={12} />
                   </button>
                 </span>
               ))}
             </div>
           ) : (
-            <p className="text-center text-slate-400 text-sm py-4">Sin personal asignado</p>
+            <p className="text-center text-slate-400 text-xs font-medium py-3">Sin personal asignado</p>
           )}
         </SectionCard>
 
-        {/* ── Tiempo de Trabajo ── */}
-        <SectionCard icon={<Clock size={16} />} title="Tiempo de Trabajo" accent="violet">
-          <div className="grid grid-cols-4 gap-3 mb-4">
+        {/* ── 5. Tiempo de Trabajo ── */}
+        <SectionCard
+          step={5}
+          icon={<Clock size={16} />}
+          title="Tiempo de Trabajo"
+          subtitle="Calcula costos operativos fijos según la duración"
+          accent="violet"
+          summaryText={totalTiempo > 0 ? fmt(totalTiempo) : (totalDias > 0 ? `${totalDias.toFixed(1)}d` : null)}
+          open={openSections.tiempo}
+          onToggle={() => toggleSection('tiempo')}
+          delay={150}
+        >
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-3.5">
             {[
               { label: 'Horas',   value: horas,   set: setHoras,   key: 'hr'     },
-              { label: 'Días',    value: dias,     set: setDias,    key: 'dia'    },
-              { label: 'Semanas', value: semanas,  set: setSemanas, key: 'semana' },
-              { label: 'Meses',   value: meses,    set: setMeses,   key: 'mes'    },
+              { label: 'Días',    value: dias,    set: setDias,    key: 'dia'    },
+              { label: 'Semanas', value: semanas, set: setSemanas, key: 'semana' },
+              { label: 'Meses',   value: meses,   set: setMeses,   key: 'mes'    },
             ].map(({ label, value, set, key }) => {
               const sub = Object.values(COSTOS_TIEMPO).reduce((s, c) => s + c[key] * value, 0);
               return (
-                <div key={label} className="flex flex-col items-center bg-slate-50 rounded-xl p-3 border border-slate-100">
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-2">{label}</p>
-                  <input type="number" min="0" value={value}
-                    onChange={e => set(+e.target.value || 0)}
-                    className="w-16 text-center text-2xl font-black border border-slate-200 rounded-xl px-1 py-1 focus:outline-none focus:border-violet-400 bg-white mb-1.5" />
-                  <p className="text-[11px] font-bold text-violet-600">{fmt(sub)}</p>
+                <div key={label} className="flex flex-col items-center bg-slate-50 rounded-xl p-2.5 border border-slate-200/70 focus-within:border-violet-400 focus-within:ring-2 focus-within:ring-violet-100 transition-all min-w-0">
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">{label}</p>
+                  <input
+                    type="number"
+                    min="0"
+                    value={value}
+                    onChange={e => set(Math.max(0, +e.target.value || 0))}
+                    className="w-full min-w-0 text-center text-xl font-black text-slate-800 border border-slate-200 rounded-lg px-2 py-1 focus:outline-none bg-white mb-1.5 tabular-nums"
+                  />
+                  <p className="text-[11px] font-bold text-violet-600 tabular-nums truncate max-w-full">{fmt(sub)}</p>
                 </div>
               );
             })}
           </div>
 
           {/* Porcentaje adicional al tiempo */}
-          <div className="flex items-center gap-3 mb-3 bg-violet-50 rounded-xl px-4 py-3 border border-violet-100">
-            <div className="flex-1">
-              <p className="text-[10px] font-black text-violet-500 uppercase tracking-wider mb-1">% Adicional al tiempo</p>
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  min="0"
-                  max="999"
-                  value={porcentajeTiempo}
-                  onChange={e => setPorcentajeTiempo(e.target.value)}
-                  placeholder="0"
-                  className="w-20 text-center text-xl font-black border border-violet-300 rounded-xl px-2 py-1.5 focus:outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100 bg-white"
-                />
-                <span className="text-xl font-black text-violet-400">%</span>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3 bg-violet-50/70 rounded-xl px-4 py-3 border border-violet-100">
+            <div>
+              <p className="text-[10px] font-black text-violet-600 uppercase tracking-wider mb-1.5">% Adicional al tiempo</p>
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="inline-flex items-center bg-white border border-violet-300 rounded-xl px-2.5 py-1 focus-within:border-violet-500 focus-within:ring-2 focus-within:ring-violet-100">
+                  <input
+                    type="number"
+                    min="0"
+                    max="999"
+                    value={porcentajeTiempo}
+                    onChange={e => setPorcentajeTiempo(e.target.value)}
+                    placeholder="0"
+                    className="w-14 min-w-0 text-center text-lg font-black text-slate-800 focus:outline-none tabular-nums"
+                  />
+                  <span className="text-base font-black text-violet-400 pl-1">%</span>
+                </div>
                 {pct > 0 && (
-                  <span className="text-xs font-bold text-violet-600 bg-violet-100 px-2 py-1 rounded-lg">
+                  <span className="text-xs font-bold text-violet-700 bg-violet-100 px-2 py-1 rounded-lg tabular-nums">
                     +{fmt(totalTiempoBase * pct / 100)}
                   </span>
                 )}
               </div>
             </div>
-            <div className="text-right">
-              <p className="text-[10px] font-black text-violet-400 uppercase tracking-wider mb-1">Base</p>
-              <p className="text-sm font-black text-violet-500">{fmt(totalTiempoBase)}</p>
+            <div className="sm:text-right">
+              <p className="text-[10px] font-black text-violet-400 uppercase tracking-wider mb-0.5">Base</p>
+              <p className="text-sm font-black text-violet-700 tabular-nums">{fmt(totalTiempoBase)}</p>
             </div>
           </div>
 
-          <div className="bg-violet-50 rounded-xl px-4 py-3 flex justify-between items-center border border-violet-100">
-            <span className="text-sm font-bold text-violet-700">Total por tiempo{pct > 0 ? ` (+${pct}%)` : ''}</span>
-            <span className="text-base font-black text-violet-700">{fmt(totalTiempo)}</span>
+          <div className="bg-violet-50 rounded-xl px-4 py-2.5 flex justify-between items-center border border-violet-100">
+            <span className="text-xs sm:text-sm font-bold text-violet-700">Total por tiempo{pct > 0 ? ` (+${pct}%)` : ''}</span>
+            <span className="text-sm sm:text-base font-black text-violet-800 tabular-nums">{fmt(totalTiempo)}</span>
           </div>
         </SectionCard>
 
-        {/* ── M² ── */}
-        <SectionCard icon={<Ruler size={16} />} title="Cotización por M²" accent="green">
-          <div className="grid grid-cols-2 gap-4 mb-4">
-            <div className="flex flex-col bg-slate-50 rounded-xl p-3 border border-slate-100">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-2">Precio por m²</p>
-              <div className="flex items-center gap-1">
-                <span className="text-lg font-black text-slate-400">$</span>
+        {/* ── 6. M² (sin desbordamiento de inputs) ── */}
+        <SectionCard
+          step={6}
+          icon={<Ruler size={16} />}
+          title="Cotización por M²"
+          subtitle="Multiplica precio unitario por superficie total"
+          accent="green"
+          summaryText={totalM2 > 0 ? fmt(totalM2) : null}
+          open={openSections.m2}
+          onToggle={() => toggleSection('m2')}
+          delay={185}
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3.5">
+            <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70 min-w-0">
+              <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-2">
+                Precio por m²
+              </label>
+              <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2 focus-within:border-emerald-400 focus-within:ring-2 focus-within:ring-emerald-100 transition-all">
+                <span className="text-base font-black text-slate-400 flex-shrink-0">$</span>
                 <input
                   type="number"
                   min="0"
@@ -1123,13 +1416,16 @@ const CotizacionForm = ({
                   value={precioM2}
                   onChange={e => setPrecioM2(e.target.value)}
                   placeholder="0.00"
-                  className="flex-1 text-center text-2xl font-black border border-slate-200 rounded-xl px-1 py-1 focus:outline-none focus:border-green-400 bg-white"
+                  className="w-full min-w-0 text-right text-xl font-black text-slate-800 bg-transparent focus:outline-none tabular-nums"
                 />
               </div>
             </div>
-            <div className="flex flex-col bg-slate-50 rounded-xl p-3 border border-slate-100">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-2">Metros cuadrados</p>
-              <div className="flex items-center gap-1">
+
+            <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70 min-w-0">
+              <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-2">
+                Metros cuadrados
+              </label>
+              <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2 focus-within:border-emerald-400 focus-within:ring-2 focus-within:ring-emerald-100 transition-all">
                 <input
                   type="number"
                   min="0"
@@ -1137,126 +1433,118 @@ const CotizacionForm = ({
                   value={metrosCuadrados}
                   onChange={e => setMetrosCuadrados(e.target.value)}
                   placeholder="0.00"
-                  className="flex-1 text-center text-2xl font-black border border-slate-200 rounded-xl px-1 py-1 focus:outline-none focus:border-green-400 bg-white"
+                  className="w-full min-w-0 text-right text-xl font-black text-slate-800 bg-transparent focus:outline-none tabular-nums"
                 />
-                <span className="text-lg font-black text-slate-400">m²</span>
+                <span className="text-sm font-black text-slate-400 flex-shrink-0">m²</span>
               </div>
             </div>
           </div>
-          <div className="bg-green-50 rounded-xl px-4 py-3 flex justify-between items-center border border-green-100">
+
+          <div className="bg-emerald-50 rounded-xl px-4 py-2.5 flex justify-between items-center border border-emerald-100">
             <div>
-              <p className="text-[10px] font-black text-green-500 uppercase tracking-wider mb-0.5">Subtotal m²</p>
+              <p className="text-[10px] font-black text-emerald-600 uppercase tracking-wider">Subtotal m²</p>
               {(parseFloat(metrosCuadrados) > 0 && parseFloat(precioM2) > 0) && (
-                <p className="text-xs text-green-600">
+                <p className="text-xs text-emerald-700 tabular-nums">
                   {fmt(parseFloat(precioM2))} × {parseFloat(metrosCuadrados).toLocaleString('es-MX')} m²
                 </p>
               )}
             </div>
-            <span className="text-base font-black text-green-700">{fmt(totalM2)}</span>
+            <span className="text-sm sm:text-base font-black text-emerald-800 tabular-nums">{fmt(totalM2)}</span>
           </div>
         </SectionCard>
       </div>
 
       {/* ── RIGHT COLUMN: sticky summary + actions ── */}
-      <div className="w-72 flex-shrink-0 sticky top-6 space-y-4">
+      <div className="w-full lg:w-[272px] xl:w-[296px] flex-shrink-0 lg:sticky lg:top-[68px] space-y-3.5 cot-card-in" style={{ animationDelay: '90ms' }}>
 
         {/* Totals card */}
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-          <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-5 py-4">
-            <p className="text-xs font-black text-blue-100 uppercase tracking-widest mb-1">Resumen</p>
-            <p className="text-2xl font-black text-white">{fmt(total)}</p>
-            <p className="text-[11px] text-blue-200 mt-0.5">Total estimado</p>
+        <div className="bg-white rounded-2xl border border-slate-200/75 shadow-sm overflow-hidden">
+          <div className="bg-gradient-to-br from-blue-600 via-blue-600 to-indigo-700 px-5 py-4 relative overflow-hidden">
+            <div className="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-white/10 pointer-events-none" />
+            <p className="text-[10px] font-black text-blue-100 uppercase tracking-widest mb-1">Resumen en vivo</p>
+            <p key={Math.round(total * 100)} className="text-2xl sm:text-[26px] font-black text-white tabular-nums tracking-tight cot-pop">
+              {fmt(total)}
+            </p>
+            <p className="text-[11px] text-blue-100/85 mt-0.5">Total estimado</p>
           </div>
+
           <div className="p-4 space-y-3">
-            {[
-              { icon: <Package size={13} />, label: 'Artículos',    value: totalArticulos,    color: 'text-blue-600'   },
-              { icon: <Wrench  size={13} />, label: 'Herramientas', value: totalHerramientas, color: 'text-amber-600'  },
-              { icon: <Clock   size={13} />, label: 'Tiempo',       value: totalTiempo,       color: 'text-violet-600' },
-              { icon: <Ruler   size={13} />, label: 'M²',           value: totalM2,           color: 'text-green-600'  },
-            ].filter(r => r.value > 0).map(({ icon, label, value, color }) => (
-              <div key={label} className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className={color}>{icon}</span>
-                  <span className="text-xs font-semibold text-slate-600">{label}</span>
-                </div>
-                <span className="text-xs font-black text-slate-800">{fmt(value)}</span>
+            {/* Barra proporcional visual */}
+            {total > 0 && (
+              <div className="flex h-2 rounded-full overflow-hidden bg-slate-100 gap-[1px]">
+                {breakdownItems.filter(r => r.value > 0).map(r => (
+                  <div
+                    key={r.key}
+                    className={`${r.bar} h-full transition-all duration-500`}
+                    style={{ width: `${Math.max(4, (r.value / total) * 100)}%` }}
+                    title={`${r.label}: ${fmt(r.value)} (${Math.round((r.value / total) * 100)}%)`}
+                  />
+                ))}
               </div>
-            ))}
-            <div className="border-t border-slate-100 pt-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black text-slate-500 uppercase tracking-wider">Total</span>
-                <span className="text-sm font-black text-blue-600">{fmt(total)}</span>
-              </div>
+            )}
+
+            <div className="space-y-2">
+              {breakdownItems.filter(r => r.value > 0).length === 0 ? (
+                <p className="text-xs text-slate-400 text-center py-2">
+                  Agrega artículos, tiempo o m² para ver el desglose
+                </p>
+              ) : (
+                breakdownItems.filter(r => r.value > 0).map(({ key, icon, label, value, color }) => (
+                  <div key={key} className="flex items-center justify-between text-xs cot-row-in">
+                    <span className="flex items-center gap-2 text-slate-600 font-semibold">
+                      <span className={color}>{icon}</span>
+                      {label}
+                    </span>
+                    <span className="font-black text-slate-800 tabular-nums">{fmt(value)}</span>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="border-t border-slate-100 pt-2.5 flex items-center justify-between">
+              <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider">Total</span>
+              <span className="text-sm font-black text-blue-600 tabular-nums">{fmt(total)}</span>
             </div>
           </div>
         </div>
 
-        {/* Client mini card (shows when selected) */}
-        {clienteId && (() => {
-          const c = clientes.find(cl => cl.id === clienteId);
-          return c ? (
-            <div className="bg-slate-50 rounded-2xl border border-slate-200 px-4 py-3">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Cliente seleccionado</p>
-              <p className="font-bold text-slate-800 text-sm">{c.nombre}</p>
-              {c.empresa && <p className="text-xs text-slate-500">{c.empresa}</p>}
-            </div>
-          ) : null;
-        })()}
-
-        {/* Items summary chips */}
-        {(articulos.length > 0 || herramientas.length > 0 || empleados.length > 0) && (
-          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
-            <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-2.5">En esta cotización</p>
-            <div className="space-y-1.5">
-              {articulos.length > 0 && (
-                <div className="flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-1.5 text-slate-600"><Package size={11} className="text-blue-400" /> Artículos</span>
-                  <span className="font-black text-slate-800 bg-blue-50 px-2 py-0.5 rounded-full">{articulos.length}</span>
-                </div>
-              )}
-              {herramientas.length > 0 && (
-                <div className="flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-1.5 text-slate-600"><Wrench size={11} className="text-amber-400" /> Herramientas</span>
-                  <span className="font-black text-slate-800 bg-amber-50 px-2 py-0.5 rounded-full">{herramientas.length}</span>
-                </div>
-              )}
-              {empleados.length > 0 && (
-                <div className="flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-1.5 text-slate-600"><Users size={11} className="text-green-400" /> Personal</span>
-                  <span className="font-black text-slate-800 bg-green-50 px-2 py-0.5 rounded-full">{empleados.length}</span>
-                </div>
-              )}
-              {totalDias > 0 && (
-                <div className="flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-1.5 text-slate-600"><Clock size={11} className="text-violet-400" /> Días equiv.</span>
-                  <span className="font-black text-slate-800 bg-violet-50 px-2 py-0.5 rounded-full">{totalDias.toFixed(1)}</span>
-                </div>
-              )}
-              {totalM2 > 0 && (
-                <div className="flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-1.5 text-slate-600"><Ruler size={11} className="text-green-400" /> m²</span>
-                  <span className="font-black text-slate-800 bg-green-50 px-2 py-0.5 rounded-full">{fmt(totalM2)}</span>
-                </div>
-              )}
+        {/* Client mini card */}
+        {selectedCliente && (
+          <div className="bg-white rounded-2xl border border-slate-200/75 px-4 py-3 flex items-center gap-2.5 cot-row-in">
+            <CheckCircle2 size={17} className="text-emerald-500 flex-shrink-0" />
+            <div className="min-w-0">
+              <p className="text-[9.5px] font-black text-slate-400 uppercase tracking-wider">Cliente</p>
+              <p className="font-bold text-slate-800 text-xs truncate">{selectedCliente.nombre}</p>
+              {selectedCliente.empresa && <p className="text-[11px] text-slate-400 truncate">{selectedCliente.empresa}</p>}
             </div>
           </div>
         )}
 
         {/* Action buttons */}
         <div className="space-y-2">
-          <button onClick={handleSave} disabled={saving}
-            className="w-full flex items-center justify-center gap-2 py-3 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-black rounded-xl text-sm shadow-md shadow-blue-200 disabled:opacity-60 transition-all">
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving}
+            className="w-full flex items-center justify-center gap-2 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black rounded-xl text-sm shadow-md shadow-blue-200/80 disabled:opacity-60 transition-all hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]"
+          >
             {saving ? <Loader2 size={15} className="animate-spin" /> : <FileText size={15} />}
             {saving ? 'Guardando…' : isEdit && !isDraft ? 'Guardar Cambios' : 'Generar Cotización'}
           </button>
           {(!isEdit || isDraft) && (
-            <button onClick={handleSaveDraftBtn}
-              className="w-full flex items-center justify-center gap-2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-sm transition-all">
+            <button
+              type="button"
+              onClick={handleSaveDraftBtn}
+              className="w-full flex items-center justify-center gap-2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-sm transition-all active:scale-[0.98]"
+            >
               <Save size={14} /> Guardar Borrador
             </button>
           )}
-          <button onClick={onCancel}
-            className="w-full py-2.5 border border-slate-200 text-slate-500 hover:bg-slate-50 font-bold rounded-xl text-sm transition-all">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="w-full py-2.5 border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700 font-bold rounded-xl text-sm transition-all active:scale-[0.98]"
+          >
             Cancelar
           </button>
         </div>
@@ -1275,89 +1563,111 @@ const CotizacionesListTab = ({ cotizaciones, loading, error, readOnly, onView, o
   cotizaciones.forEach(c => { if (counts[c.estado] !== undefined) counts[c.estado]++; });
 
   return (
-    <div>
-      <div className="grid grid-cols-3 gap-4 mb-6">
-        {Object.entries(ESTADO_MAP).map(([k, v]) => (
-          <div key={k} className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm text-center cursor-pointer hover:border-slate-200 transition-all"
-            onClick={() => setFiltroEstado(filtroEstado === k ? 'todos' : k)}>
-            <p className="text-2xl font-black text-slate-800 mb-0.5">{counts[k]}</p>
-            <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${v.cls}`}>{v.label}</span>
-          </div>
-        ))}
+    <div className="space-y-4">
+      <div className="grid grid-cols-3 gap-2.5">
+        {Object.entries(ESTADO_MAP).map(([k, v]) => {
+          const active = filtroEstado === k;
+          return (
+            <button
+              type="button"
+              key={k}
+              onClick={() => setFiltroEstado(active ? 'todos' : k)}
+              className={`bg-white rounded-2xl p-3.5 border text-center transition-all hover:shadow-sm active:scale-[0.98] ${
+                active ? 'border-blue-400 ring-2 ring-blue-100 shadow-sm' : 'border-slate-100 hover:border-slate-200'
+              }`}
+            >
+              <p className="text-2xl font-black text-slate-800 leading-none mb-1.5 tabular-nums">{counts[k]}</p>
+              <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${v.cls}`}>{v.label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      <div className="flex gap-2 mb-4 flex-wrap">
-        {['todos', ...Object.keys(ESTADO_MAP)].map(k => (
-          <button key={k} onClick={() => setFiltroEstado(k)}
-            className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all ${filtroEstado === k ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
-            {k === 'todos' ? 'Todos' : ESTADO_MAP[k].label}
+      {filtroEstado !== 'todos' && (
+        <div className="flex items-center gap-2 cot-row-in">
+          <span className="text-xs text-slate-500 font-medium">
+            Filtrando por: <strong className="text-slate-700">{ESTADO_MAP[filtroEstado]?.label}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => setFiltroEstado('todos')}
+            className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline"
+          >
+            Mostrar todas
           </button>
-        ))}
-      </div>
+        </div>
+      )}
 
       {error && <ErrorMsg msg={error} />}
       {loading ? <Spinner /> : filtered.length === 0 ? (
-        <div className="flex flex-col items-center py-20 text-slate-400 gap-3">
-          <FileText size={38} /><p>No hay cotizaciones</p>
+        <div className="flex flex-col items-center py-16 text-slate-400 gap-2 bg-white rounded-2xl border border-slate-100">
+          <FileText size={34} className="text-slate-300" />
+          <p className="text-sm font-semibold">No hay cotizaciones</p>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-slate-100">
-                {['Cliente', 'Descripción', 'Total', 'Estado', 'Fecha', ''].map(h => (
-                  <th key={h} className="text-left text-[11px] font-bold text-slate-400 uppercase tracking-wider px-5 py-3">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {filtered.map(cot => (
-                <tr key={cot.id} className="hover:bg-slate-50/50">
-                  <td className="px-5 py-3">
-                    <p className="font-bold text-slate-800">{cot.clientes?.nombre || '—'}</p>
-                    {cot.clientes?.empresa && <p className="text-xs text-slate-400">{cot.clientes.empresa}</p>}
-                  </td>
-                  <td className="px-5 py-3 text-slate-500 max-w-[180px]">
-                    <p className="truncate text-sm">{cot.descripcion || '—'}</p>
-                  </td>
-                  <td className="px-5 py-3 font-black text-slate-800">{fmt(cot.total)}</td>
-                  <td className="px-5 py-3">
-                    {readOnly ? (
-                      <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${ESTADO_MAP[cot.estado]?.cls}`}>
-                        {ESTADO_MAP[cot.estado]?.label}
-                      </span>
-                    ) : (
-                      <select value={cot.estado} onChange={e => onEstado(cot.id, e.target.value)}
-                        className={`text-xs font-bold px-2.5 py-1 rounded-full border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-200 ${ESTADO_MAP[cot.estado]?.cls}`}>
-                        {Object.entries(ESTADO_MAP).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-                      </select>
-                    )}
-                  </td>
-                  <td className="px-5 py-3 text-slate-400 text-xs">{fmtDate(cot.created_at)}</td>
-                  <td className="px-5 py-3">
-                    {confirmDel === cot.id ? (
-                      <div className="flex items-center gap-2 justify-end">
-                        <button onClick={() => { onDelete(cot.id); setConfirmDel(null); }}
-                          className="text-xs bg-red-600 text-white font-bold px-3 py-1.5 rounded-lg hover:bg-red-700">Confirmar</button>
-                        <button onClick={() => setConfirmDel(null)}
-                          className="text-xs bg-slate-100 text-slate-600 font-bold px-3 py-1.5 rounded-lg">Cancelar</button>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-1 justify-end">
-                        <button onClick={() => onView(cot)} className="p-1.5 text-slate-400 hover:text-blue-500 hover:bg-blue-50 rounded-lg" title="Ver detalle"><Eye size={14} /></button>
-                        <button onClick={() => generateCotizacionPDF(cot)} className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg" title="Descargar PDF"><Download size={14} /></button>
-                        <button onClick={() => generateCotizacionWord(cot)} className="p-1.5 text-slate-400 hover:text-green-600 hover:bg-green-50 rounded-lg" title="Descargar Word (Editable)"><FileText size={14} /></button>
-                        {!readOnly && <>
-                          <button onClick={() => onEdit(cot)} className="p-1.5 text-slate-400 hover:text-amber-500 hover:bg-amber-50 rounded-lg" title="Editar"><Pencil size={14} /></button>
-                          <button onClick={() => setConfirmDel(cot.id)} className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg" title="Eliminar"><Trash2 size={14} /></button>
-                        </>}
-                      </div>
-                    )}
-                  </td>
+        <div className="bg-white rounded-2xl border border-slate-200/75 shadow-sm overflow-hidden cot-card-in">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-100">
+                  <th className="text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider px-4 py-2.5">Cliente</th>
+                  <th className="hidden lg:table-cell text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider px-3 py-2.5">Descripción</th>
+                  <th className="text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider px-3 py-2.5 whitespace-nowrap">Total</th>
+                  <th className="text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider px-3 py-2.5 whitespace-nowrap">Estado</th>
+                  <th className="hidden sm:table-cell text-left text-[10.5px] font-bold text-slate-400 uppercase tracking-wider px-3 py-2.5 whitespace-nowrap">Fecha</th>
+                  <th className="text-right text-[10.5px] font-bold text-slate-400 uppercase tracking-wider px-4 py-2.5"></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {filtered.map((cot, idx) => (
+                  <tr key={cot.id} className="hover:bg-blue-50/30 transition-colors cot-row-in" style={{ animationDelay: `${Math.min(idx * 25, 200)}ms` }}>
+                    <td className="px-4 py-3">
+                      <p className="font-bold text-slate-800 text-sm leading-tight truncate max-w-[180px] sm:max-w-[220px]">{cot.clientes?.nombre || '—'}</p>
+                      {cot.clientes?.empresa && <p className="text-[11px] text-slate-400 truncate max-w-[180px] sm:max-w-[220px]">{cot.clientes.empresa}</p>}
+                      <p className="sm:hidden text-[10px] text-slate-400 mt-0.5">{fmtDate(cot.created_at)}</p>
+                    </td>
+                    <td className="hidden lg:table-cell px-3 py-3 text-slate-500 max-w-[200px]">
+                      <p className="truncate text-xs">{cot.descripcion || '—'}</p>
+                    </td>
+                    <td className="px-3 py-3 font-black text-slate-800 whitespace-nowrap tabular-nums text-xs sm:text-sm">{fmt(cot.total)}</td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      {readOnly ? (
+                        <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${ESTADO_MAP[cot.estado]?.cls}`}>
+                          {ESTADO_MAP[cot.estado]?.label}
+                        </span>
+                      ) : (
+                        <select value={cot.estado} onChange={e => onEstado(cot.id, e.target.value)}
+                          className={`text-[11px] font-bold px-2 py-1 rounded-full border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-200 ${ESTADO_MAP[cot.estado]?.cls}`}>
+                          {Object.entries(ESTADO_MAP).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                        </select>
+                      )}
+                    </td>
+                    <td className="hidden sm:table-cell px-3 py-3 text-slate-400 text-xs whitespace-nowrap">{fmtDate(cot.created_at)}</td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      {confirmDel === cot.id ? (
+                        <div className="inline-flex items-center gap-1.5 justify-end">
+                          <button onClick={() => { onDelete(cot.id); setConfirmDel(null); }}
+                            className="text-xs bg-red-600 text-white font-bold px-2.5 py-1 rounded-lg hover:bg-red-700">Borrar</button>
+                          <button onClick={() => setConfirmDel(null)}
+                            className="text-xs bg-slate-100 text-slate-600 font-bold px-2 py-1 rounded-lg">No</button>
+                        </div>
+                      ) : (
+                        <div className="inline-flex items-center gap-0.5 justify-end">
+                          <button onClick={() => onView(cot)} className="p-1.5 text-slate-400 hover:text-blue-500 hover:bg-blue-50 rounded-lg transition-colors" title="Ver detalle"><Eye size={14} /></button>
+                          <button onClick={() => generateCotizacionPDF(cot)} className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Descargar PDF"><Download size={14} /></button>
+                          <button onClick={() => generateCotizacionWord(cot)} className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors" title="Descargar Word (Editable)"><FileText size={14} /></button>
+                          {!readOnly && <>
+                            <button onClick={() => onEdit(cot)} className="p-1.5 text-slate-400 hover:text-amber-500 hover:bg-amber-50 rounded-lg transition-colors" title="Editar"><Pencil size={14} /></button>
+                            <button onClick={() => setConfirmDel(cot.id)} className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors" title="Eliminar"><Trash2 size={14} /></button>
+                          </>}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>
@@ -1565,26 +1875,26 @@ const CotizacionesComplexSection = ({ currentUser, readOnly = false }) => {
         </div>
       )}
 
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Cotizaciones</h1>
-          <p className="text-slate-500 text-sm mt-0.5">
-            {readOnly ? 'Vista de cotizaciones (solo lectura)' : 'Gestión completa de cotizaciones y catálogos'}
+          <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Cotizaciones</h1>
+          <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
+            {readOnly ? 'Vista de cotizaciones (solo lectura)' : 'Crea presupuestos y administra tus catálogos'}
           </p>
         </div>
         {!readOnly && activeTab === 'cotizaciones' && !inFormMode && (
           <button onClick={() => setShowForm(true)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-bold rounded-xl shadow-sm text-sm transition-all">
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl shadow-sm text-sm transition-all hover:-translate-y-0.5 active:scale-[0.98] whitespace-nowrap">
             <Plus size={16} /> Nueva Cotización
           </button>
         )}
       </div>
 
-      <div className="flex gap-1 bg-slate-100 rounded-xl p-1 mb-6 w-fit">
+      <div className="flex gap-1 bg-slate-100/90 border border-slate-200/70 rounded-xl p-1 mb-5 overflow-x-auto no-scrollbar max-w-full w-fit">
         {tabs.map(t => (
           <button key={t.id} onClick={() => { setActiveTab(t.id); setShowForm(false); setEditCot(null); }}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all ${
-              activeTab === t.id ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all whitespace-nowrap active:scale-95 ${
+              activeTab === t.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
             }`}>
             {t.icon}{t.label}
           </button>
