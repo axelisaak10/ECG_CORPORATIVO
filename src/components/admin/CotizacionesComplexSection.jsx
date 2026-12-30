@@ -64,63 +64,62 @@ const ErrorMsg = ({ msg }) => (
   </div>
 );
 
-// ── Section card wrapper con acordeón animado y paso numerado ──
+// ── Section card minimalista con acordeón fluido y numeración editorial ──
 const SectionCard = ({
   step, icon, title, subtitle, accent = 'blue', badge, summaryText,
   open = true, onToggle, delay = 0, children,
 }) => {
-  const accents = {
-    blue:   { iconBg: 'bg-blue-50 text-blue-600 ring-blue-100',     dot: 'bg-blue-600',   pill: 'bg-blue-50 text-blue-700 border-blue-200/70'     },
-    amber:  { iconBg: 'bg-amber-50 text-amber-600 ring-amber-100',  dot: 'bg-amber-500',  pill: 'bg-amber-50 text-amber-700 border-amber-200/70'  },
-    green:  { iconBg: 'bg-emerald-50 text-emerald-600 ring-emerald-100', dot: 'bg-emerald-600', pill: 'bg-emerald-50 text-emerald-700 border-emerald-200/70' },
-    violet: { iconBg: 'bg-violet-50 text-violet-600 ring-violet-100', dot: 'bg-violet-600', pill: 'bg-violet-50 text-violet-700 border-violet-200/70' },
-    slate:  { iconBg: 'bg-slate-100 text-slate-600 ring-slate-200', dot: 'bg-slate-700',  pill: 'bg-slate-100 text-slate-700 border-slate-200'    },
+  const dots = {
+    blue:   'bg-blue-500',
+    amber:  'bg-amber-500',
+    green:  'bg-emerald-500',
+    violet: 'bg-violet-500',
+    slate:  'bg-slate-900',
   };
-  const a = accents[accent] || accents.blue;
+  const dotCls = dots[accent] || dots.slate;
   const clickable = typeof onToggle === 'function';
 
   return (
-    <div
-      className="bg-white rounded-2xl border border-slate-200/75 shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden cot-card-in"
+    <section
+      className="bg-white rounded-2xl border border-slate-200/80 transition-colors hover:border-slate-300/90 overflow-hidden cot-card-in"
       style={{ animationDelay: `${delay}ms` }}
     >
       <button
         type="button"
         onClick={clickable ? onToggle : undefined}
-        className={`w-full flex items-center gap-3 px-4 sm:px-5 py-3.5 text-left transition-colors ${
-          clickable ? 'hover:bg-slate-50/90 cursor-pointer' : 'cursor-default'
-        } ${open ? 'border-b border-slate-100 bg-slate-50/55' : 'bg-white'}`}
+        className={`w-full flex items-center gap-3 px-4 sm:px-5 py-3 text-left transition-colors ${
+          clickable ? 'hover:bg-slate-50/70 cursor-pointer' : 'cursor-default'
+        } ${open ? 'border-b border-slate-100' : ''}`}
       >
         {step != null && (
-          <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black text-white flex-shrink-0 shadow-sm ${a.dot}`}>
-            {step}
+          <span className="font-mono text-[11px] font-bold text-slate-400 tracking-wider w-5 flex-shrink-0">
+            {String(step).padStart(2, '0')}
           </span>
         )}
-        <span className={`w-8 h-8 rounded-xl ring-1 flex items-center justify-center flex-shrink-0 ${a.iconBg}`}>
-          {icon}
-        </span>
+        <span className="text-slate-500 flex-shrink-0">{icon}</span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="font-extrabold text-slate-800 text-sm truncate">{title}</span>
+            <span className="font-bold text-slate-900 text-[13.5px] tracking-tight truncate">{title}</span>
             {badge != null && (
-              <span className={`text-[10px] font-black px-1.5 py-0.5 rounded-full text-white flex-shrink-0 cot-pop ${a.dot}`}>
+              <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-700 flex-shrink-0 cot-pop`}>
+                <span className={`w-1.5 h-1.5 rounded-full ${dotCls}`} />
                 {badge}
               </span>
             )}
           </div>
-          {subtitle && (
-            <p className="text-[11px] text-slate-400 font-medium truncate mt-0.5">{subtitle}</p>
+          {subtitle && !open && (
+            <p className="text-[11px] text-slate-400 truncate mt-0.5">{subtitle}</p>
           )}
         </div>
         {summaryText && (
-          <span className={`hidden sm:inline-flex text-[11px] font-extrabold px-2.5 py-1 rounded-full border whitespace-nowrap tabular-nums flex-shrink-0 ${a.pill}`}>
+          <span className="text-xs font-extrabold text-slate-900 tabular-nums whitespace-nowrap flex-shrink-0">
             {summaryText}
           </span>
         )}
         {clickable && (
           <ChevronDown
-            size={16}
-            className={`text-slate-400 flex-shrink-0 transition-transform duration-300 ${open ? 'rotate-180' : 'rotate-0'}`}
+            size={15}
+            className={`text-slate-400 flex-shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : 'rotate-0'}`}
           />
         )}
       </button>
@@ -130,7 +129,7 @@ const SectionCard = ({
           <div className="p-4 sm:p-5">{children}</div>
         </div>
       </div>
-    </div>
+    </section>
   );
 };
 
@@ -1448,7 +1447,7 @@ const CotizacionForm = ({
           onToggle={() => toggleSection('tiempo')}
           delay={150}
         >
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-3.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
             {[
               { label: 'Horas',   value: horas,   set: setHoras,   key: 'hr'     },
               { label: 'Días',    value: dias,    set: setDias,    key: 'dia'    },
@@ -1457,76 +1456,68 @@ const CotizacionForm = ({
             ].map(({ label, value, set, key }) => {
               const sub = Object.values(COSTOS_TIEMPO).reduce((s, c) => s + c[key] * value, 0);
               return (
-                <div key={label} className="flex flex-col items-center bg-slate-50 rounded-xl p-2.5 border border-slate-200/70 focus-within:border-violet-400 focus-within:ring-2 focus-within:ring-violet-100 transition-all min-w-0">
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">{label}</p>
+                <div key={label} className="rounded-xl p-2.5 border border-slate-200 bg-slate-50/50 focus-within:bg-white focus-within:border-slate-900 transition-all min-w-0">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{label}</p>
                   <input
                     type="number"
                     min="0"
                     value={value}
                     onChange={e => set(Math.max(0, +e.target.value || 0))}
-                    className="w-full min-w-0 text-center text-xl font-black text-slate-800 border border-slate-200 rounded-lg px-2 py-1 focus:outline-none bg-white mb-1.5 tabular-nums"
+                    className="w-full min-w-0 text-left text-xl font-black text-slate-900 bg-transparent focus:outline-none tabular-nums"
                   />
-                  <p className="text-[11px] font-bold text-violet-600 tabular-nums truncate max-w-full">{fmt(sub)}</p>
+                  <p className="text-[11px] font-semibold text-slate-500 tabular-nums truncate mt-0.5">{fmt(sub)}</p>
                 </div>
               );
             })}
           </div>
 
-          {/* Porcentaje adicional al tiempo */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3 bg-violet-50/70 rounded-xl px-4 py-3 border border-violet-100">
-            <div>
-              <p className="text-[10px] font-black text-violet-600 uppercase tracking-wider mb-1.5">% Adicional al tiempo</p>
-              <div className="flex items-center gap-2 flex-wrap">
-                <div className="inline-flex items-center bg-white border border-violet-300 rounded-xl px-2.5 py-1 focus-within:border-violet-500 focus-within:ring-2 focus-within:ring-violet-100">
-                  <input
-                    type="number"
-                    min="0"
-                    max="999"
-                    value={porcentajeTiempo}
-                    onChange={e => setPorcentajeTiempo(e.target.value)}
-                    placeholder="0"
-                    className="w-14 min-w-0 text-center text-lg font-black text-slate-800 focus:outline-none tabular-nums"
-                  />
-                  <span className="text-base font-black text-violet-400 pl-1">%</span>
-                </div>
-                {pct > 0 && (
-                  <span className="text-xs font-bold text-violet-700 bg-violet-100 px-2 py-1 rounded-lg tabular-nums">
-                    +{fmt(totalTiempoBase * pct / 100)}
-                  </span>
-                )}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 border border-slate-200 bg-slate-50/60">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">% Extra</span>
+              <div className="inline-flex items-center bg-white border border-slate-200 rounded-lg px-2 py-1 focus-within:border-slate-900">
+                <input
+                  type="number"
+                  min="0"
+                  max="999"
+                  value={porcentajeTiempo}
+                  onChange={e => setPorcentajeTiempo(e.target.value)}
+                  placeholder="0"
+                  className="w-12 min-w-0 text-center text-sm font-black text-slate-900 focus:outline-none tabular-nums"
+                />
+                <span className="text-xs font-bold text-slate-400 pl-0.5">%</span>
               </div>
+              {pct > 0 && (
+                <span className="text-[11px] font-bold text-slate-600 tabular-nums">
+                  +{fmt(totalTiempoBase * pct / 100)}
+                </span>
+              )}
             </div>
-            <div className="sm:text-right">
-              <p className="text-[10px] font-black text-violet-400 uppercase tracking-wider mb-0.5">Base</p>
-              <p className="text-sm font-black text-violet-700 tabular-nums">{fmt(totalTiempoBase)}</p>
+            <div className="flex items-center gap-3 text-xs tabular-nums">
+              <span className="text-slate-400">Base {fmt(totalTiempoBase)}</span>
+              <span className="font-black text-slate-900">Total {fmt(totalTiempo)}</span>
             </div>
-          </div>
-
-          <div className="bg-violet-50 rounded-xl px-4 py-2.5 flex justify-between items-center border border-violet-100">
-            <span className="text-xs sm:text-sm font-bold text-violet-700">Total por tiempo{pct > 0 ? ` (+${pct}%)` : ''}</span>
-            <span className="text-sm sm:text-base font-black text-violet-800 tabular-nums">{fmt(totalTiempo)}</span>
           </div>
         </SectionCard>
 
-        {/* ── 6. M² (sin desbordamiento de inputs) ── */}
+        {/* ── 6. M² (minimalista sin desbordamiento) ── */}
         <SectionCard
           step={6}
           icon={<Ruler size={16} />}
           title="Cotización por M²"
-          subtitle="Multiplica precio unitario por superficie total"
+          subtitle="Precio unitario × superficie"
           accent="green"
           summaryText={totalM2 > 0 ? fmt(totalM2) : null}
           open={openSections.m2}
           onToggle={() => toggleSection('m2')}
           delay={185}
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3.5">
-            <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70 min-w-0">
-              <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
+            <div className="rounded-xl p-3 border border-slate-200 bg-slate-50/50 focus-within:bg-white focus-within:border-slate-900 transition-all min-w-0">
+              <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
                 Precio por m²
               </label>
-              <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2 focus-within:border-emerald-400 focus-within:ring-2 focus-within:ring-emerald-100 transition-all">
-                <span className="text-base font-black text-slate-400 flex-shrink-0">$</span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-base font-bold text-slate-400 flex-shrink-0">$</span>
                 <input
                   type="number"
                   min="0"
@@ -1534,16 +1525,16 @@ const CotizacionForm = ({
                   value={precioM2}
                   onChange={e => setPrecioM2(e.target.value)}
                   placeholder="0.00"
-                  className="w-full min-w-0 text-right text-xl font-black text-slate-800 bg-transparent focus:outline-none tabular-nums"
+                  className="w-full min-w-0 text-xl font-black text-slate-900 bg-transparent focus:outline-none tabular-nums"
                 />
               </div>
             </div>
 
-            <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70 min-w-0">
-              <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-2">
+            <div className="rounded-xl p-3 border border-slate-200 bg-slate-50/50 focus-within:bg-white focus-within:border-slate-900 transition-all min-w-0">
+              <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
                 Metros cuadrados
               </label>
-              <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2 focus-within:border-emerald-400 focus-within:ring-2 focus-within:ring-emerald-100 transition-all">
+              <div className="flex items-center gap-1.5">
                 <input
                   type="number"
                   min="0"
@@ -1551,120 +1542,105 @@ const CotizacionForm = ({
                   value={metrosCuadrados}
                   onChange={e => setMetrosCuadrados(e.target.value)}
                   placeholder="0.00"
-                  className="w-full min-w-0 text-right text-xl font-black text-slate-800 bg-transparent focus:outline-none tabular-nums"
+                  className="w-full min-w-0 text-xl font-black text-slate-900 bg-transparent focus:outline-none tabular-nums"
                 />
-                <span className="text-sm font-black text-slate-400 flex-shrink-0">m²</span>
+                <span className="text-sm font-bold text-slate-400 flex-shrink-0">m²</span>
               </div>
             </div>
           </div>
 
-          <div className="bg-emerald-50 rounded-xl px-4 py-2.5 flex justify-between items-center border border-emerald-100">
-            <div>
-              <p className="text-[10px] font-black text-emerald-600 uppercase tracking-wider">Subtotal m²</p>
-              {(parseFloat(metrosCuadrados) > 0 && parseFloat(precioM2) > 0) && (
-                <p className="text-xs text-emerald-700 tabular-nums">
-                  {fmt(parseFloat(precioM2))} × {parseFloat(metrosCuadrados).toLocaleString('es-MX')} m²
-                </p>
-              )}
-            </div>
-            <span className="text-sm sm:text-base font-black text-emerald-800 tabular-nums">{fmt(totalM2)}</span>
+          <div className="flex items-center justify-between px-1 text-xs">
+            <span className="text-slate-400 tabular-nums">
+              {parseFloat(metrosCuadrados) > 0 && parseFloat(precioM2) > 0
+                ? `${fmt(parseFloat(precioM2))} × ${parseFloat(metrosCuadrados).toLocaleString('es-MX')} m²`
+                : 'Subtotal m²'}
+            </span>
+            <span className="font-black text-slate-900 tabular-nums">{fmt(totalM2)}</span>
           </div>
         </SectionCard>
       </div>
 
-      {/* ── RIGHT COLUMN: sticky summary + actions ── */}
-      <div className="w-full lg:w-[272px] xl:w-[296px] flex-shrink-0 lg:sticky lg:top-[68px] space-y-3.5 cot-card-in" style={{ animationDelay: '90ms' }}>
+      {/* ── RIGHT COLUMN: minimal ink summary dock ── */}
+      <div className="w-full lg:w-[272px] xl:w-[292px] flex-shrink-0 lg:sticky lg:top-[68px] space-y-3 cot-card-in" style={{ animationDelay: '70ms' }}>
 
-        {/* Totals card */}
-        <div className="bg-white rounded-2xl border border-slate-200/75 shadow-sm overflow-hidden">
-          <div className="bg-gradient-to-br from-blue-600 via-blue-600 to-indigo-700 px-5 py-4 relative overflow-hidden">
-            <div className="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-white/10 pointer-events-none" />
-            <p className="text-[10px] font-black text-blue-100 uppercase tracking-widest mb-1">Resumen en vivo</p>
-            <p key={Math.round(total * 100)} className="text-2xl sm:text-[26px] font-black text-white tabular-nums tracking-tight cot-pop">
-              {fmt(total)}
-            </p>
-            <p className="text-[11px] text-blue-100/85 mt-0.5">Total estimado</p>
-          </div>
-
-          <div className="p-4 space-y-3">
-            {/* Barra proporcional visual */}
-            {total > 0 && (
-              <div className="flex h-2 rounded-full overflow-hidden bg-slate-100 gap-[1px]">
-                {breakdownItems.filter(r => r.value > 0).map(r => (
-                  <div
-                    key={r.key}
-                    className={`${r.bar} h-full transition-all duration-500`}
-                    style={{ width: `${Math.max(4, (r.value / total) * 100)}%` }}
-                    title={`${r.label}: ${fmt(r.value)} (${Math.round((r.value / total) * 100)}%)`}
-                  />
-                ))}
-              </div>
+        <div className="bg-slate-900 text-white rounded-2xl p-5 shadow-lg shadow-slate-900/10">
+          <div className="flex items-center justify-between mb-1">
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.14em]">Total estimado</p>
+            {selectedCliente && (
+              <span className="w-2 h-2 rounded-full bg-emerald-400" title="Cliente listo" />
             )}
-
-            <div className="space-y-2">
-              {breakdownItems.filter(r => r.value > 0).length === 0 ? (
-                <p className="text-xs text-slate-400 text-center py-2">
-                  Agrega artículos, tiempo o m² para ver el desglose
-                </p>
-              ) : (
-                breakdownItems.filter(r => r.value > 0).map(({ key, icon, label, value, color }) => (
-                  <div key={key} className="flex items-center justify-between text-xs cot-row-in">
-                    <span className="flex items-center gap-2 text-slate-600 font-semibold">
-                      <span className={color}>{icon}</span>
-                      {label}
-                    </span>
-                    <span className="font-black text-slate-800 tabular-nums">{fmt(value)}</span>
-                  </div>
-                ))
-              )}
-            </div>
-
-            <div className="border-t border-slate-100 pt-2.5 flex items-center justify-between">
-              <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider">Total</span>
-              <span className="text-sm font-black text-blue-600 tabular-nums">{fmt(total)}</span>
-            </div>
           </div>
-        </div>
+          <p key={Math.round(total * 100)} className="text-[28px] font-black tracking-tight tabular-nums leading-tight cot-pop">
+            {fmt(total)}
+          </p>
 
-        {/* Client mini card */}
-        {selectedCliente && (
-          <div className="bg-white rounded-2xl border border-slate-200/75 px-4 py-3 flex items-center gap-2.5 cot-row-in">
-            <CheckCircle2 size={17} className="text-emerald-500 flex-shrink-0" />
-            <div className="min-w-0">
-              <p className="text-[9.5px] font-black text-slate-400 uppercase tracking-wider">Cliente</p>
-              <p className="font-bold text-slate-800 text-xs truncate">{selectedCliente.nombre}</p>
-              {selectedCliente.empresa && <p className="text-[11px] text-slate-400 truncate">{selectedCliente.empresa}</p>}
+          {selectedCliente && (
+            <p className="text-xs text-slate-400 truncate mt-1.5">
+              {selectedCliente.nombre}{selectedCliente.empresa ? ` · ${selectedCliente.empresa}` : ''}
+            </p>
+          )}
+
+          {/* Barra proporcional fina */}
+          {total > 0 && (
+            <div className="flex h-1.5 rounded-full overflow-hidden bg-white/10 gap-[2px] mt-4">
+              {breakdownItems.filter(r => r.value > 0).map(r => (
+                <div
+                  key={r.key}
+                  className={`${r.bar} h-full transition-all duration-500 rounded-full`}
+                  style={{ width: `${Math.max(4, (r.value / total) * 100)}%` }}
+                  title={`${r.label}: ${fmt(r.value)} (${Math.round((r.value / total) * 100)}%)`}
+                />
+              ))}
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Action buttons */}
-        <div className="space-y-2">
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="w-full flex items-center justify-center gap-2 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black rounded-xl text-sm shadow-md shadow-blue-200/80 disabled:opacity-60 transition-all hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]"
-          >
-            {saving ? <Loader2 size={15} className="animate-spin" /> : <FileText size={15} />}
-            {saving ? 'Guardando…' : isEdit && !isDraft ? 'Guardar Cambios' : 'Generar Cotización'}
-          </button>
-          {(!isEdit || isDraft) && (
+          <div className="mt-4 pt-3.5 border-t border-white/10 space-y-2">
+            {breakdownItems.filter(r => r.value > 0).length === 0 ? (
+              <p className="text-xs text-slate-500 py-1">
+                Sin conceptos todavía
+              </p>
+            ) : (
+              breakdownItems.filter(r => r.value > 0).map(({ key, label, value, bar }) => (
+                <div key={key} className="flex items-center justify-between text-xs cot-row-in">
+                  <span className="flex items-center gap-2 text-slate-300 font-medium">
+                    <span className={`w-1.5 h-1.5 rounded-full ${bar}`} />
+                    {label}
+                  </span>
+                  <span className="font-bold text-white tabular-nums">{fmt(value)}</span>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="mt-5 space-y-2">
             <button
               type="button"
-              onClick={handleSaveDraftBtn}
-              className="w-full flex items-center justify-center gap-2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-sm transition-all active:scale-[0.98]"
+              onClick={handleSave}
+              disabled={saving}
+              className="w-full flex items-center justify-center gap-2 py-2.5 bg-white hover:bg-slate-100 text-slate-900 font-extrabold rounded-xl text-sm disabled:opacity-60 transition-all active:scale-[0.98]"
             >
-              <Save size={14} /> Guardar Borrador
+              {saving ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
+              {saving ? 'Guardando…' : isEdit && !isDraft ? 'Guardar cambios' : 'Generar cotización'}
             </button>
-          )}
-          <button
-            type="button"
-            onClick={onCancel}
-            className="w-full py-2.5 border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700 font-bold rounded-xl text-sm transition-all active:scale-[0.98]"
-          >
-            Cancelar
-          </button>
+            <div className="flex gap-2">
+              {(!isEdit || isDraft) && (
+                <button
+                  type="button"
+                  onClick={handleSaveDraftBtn}
+                  className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-white/10 hover:bg-white/15 text-slate-200 font-bold rounded-xl text-xs transition-all active:scale-[0.98]"
+                >
+                  <Save size={13} /> Borrador
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onCancel}
+                className="flex-1 py-2 border border-white/15 text-slate-300 hover:bg-white/10 hover:text-white font-bold rounded-xl text-xs transition-all active:scale-[0.98]"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -1682,39 +1658,40 @@ const CotizacionesListTab = ({ cotizaciones, loading, error, readOnly, onView, o
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-2.5">
+      {/* Filtros minimalistas con contadores integrados */}
+      <div className="flex items-center gap-1.5 flex-wrap">
+        <button
+          type="button"
+          onClick={() => setFiltroEstado('todos')}
+          className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap active:scale-95 ${
+            filtroEstado === 'todos'
+              ? 'bg-slate-900 text-white'
+              : 'bg-white border border-slate-200 text-slate-600 hover:border-slate-300'
+          }`}
+        >
+          Todas <span className={`ml-1 tabular-nums ${filtroEstado === 'todos' ? 'text-slate-300' : 'text-slate-400'}`}>{cotizaciones.length}</span>
+        </button>
         {Object.entries(ESTADO_MAP).map(([k, v]) => {
           const active = filtroEstado === k;
+          const dotColor = k === 'aprobada' ? 'bg-emerald-500' : k === 'rechazada' ? 'bg-rose-500' : 'bg-amber-500';
           return (
             <button
               type="button"
               key={k}
               onClick={() => setFiltroEstado(active ? 'todos' : k)}
-              className={`bg-white rounded-2xl p-3.5 border text-center transition-all hover:shadow-sm active:scale-[0.98] ${
-                active ? 'border-blue-400 ring-2 ring-blue-100 shadow-sm' : 'border-slate-100 hover:border-slate-200'
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap active:scale-95 ${
+                active
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-white border border-slate-200 text-slate-600 hover:border-slate-300'
               }`}
             >
-              <p className="text-2xl font-black text-slate-800 leading-none mb-1.5 tabular-nums">{counts[k]}</p>
-              <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${v.cls}`}>{v.label}</span>
+              <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
+              {v.label}
+              <span className={`tabular-nums ${active ? 'text-slate-300' : 'text-slate-400'}`}>{counts[k]}</span>
             </button>
           );
         })}
       </div>
-
-      {filtroEstado !== 'todos' && (
-        <div className="flex items-center gap-2 cot-row-in">
-          <span className="text-xs text-slate-500 font-medium">
-            Filtrando por: <strong className="text-slate-700">{ESTADO_MAP[filtroEstado]?.label}</strong>
-          </span>
-          <button
-            type="button"
-            onClick={() => setFiltroEstado('todos')}
-            className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline"
-          >
-            Mostrar todas
-          </button>
-        </div>
-      )}
 
       {error && <ErrorMsg msg={error} />}
       {loading ? <Spinner /> : filtered.length === 0 ? (
@@ -1993,30 +1970,34 @@ const CotizacionesComplexSection = ({ currentUser, readOnly = false }) => {
         </div>
       )}
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Cotizaciones</h1>
           <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
-            {readOnly ? 'Vista de cotizaciones (solo lectura)' : 'Crea presupuestos y administra tus catálogos'}
+            {readOnly ? 'Solo lectura' : 'Presupuestos y catálogos'}
           </p>
         </div>
         {!readOnly && activeTab === 'cotizaciones' && !inFormMode && (
           <button onClick={() => setShowForm(true)}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl shadow-sm text-sm transition-all hover:-translate-y-0.5 active:scale-[0.98] whitespace-nowrap">
-            <Plus size={16} /> Nueva Cotización
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-sm transition-all active:scale-[0.98] whitespace-nowrap">
+            <Plus size={16} /> Nueva cotización
           </button>
         )}
       </div>
 
-      <div className="flex gap-1 bg-slate-100/90 border border-slate-200/70 rounded-xl p-1 mb-5 overflow-x-auto no-scrollbar max-w-full w-fit">
-        {tabs.map(t => (
-          <button key={t.id} onClick={() => { setActiveTab(t.id); setShowForm(false); setEditCot(null); }}
-            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all whitespace-nowrap active:scale-95 ${
-              activeTab === t.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-            }`}>
-            {t.icon}{t.label}
-          </button>
-        ))}
+      <div className="flex gap-1 border-b border-slate-200 mb-5 overflow-x-auto no-scrollbar">
+        {tabs.map(t => {
+          const active = activeTab === t.id;
+          return (
+            <button key={t.id} onClick={() => { setActiveTab(t.id); setShowForm(false); setEditCot(null); }}
+              className={`relative flex items-center gap-1.5 px-3.5 py-2.5 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
+                active ? 'text-slate-900' : 'text-slate-400 hover:text-slate-700'
+              }`}>
+              {t.icon}{t.label}
+              {active && <span className="absolute bottom-0 left-2 right-2 h-[2px] rounded-full bg-slate-900" />}
+            </button>
+          );
+        })}
       </div>
 
       {activeTab === 'cotizaciones' && (
